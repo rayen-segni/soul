@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#EAE7E0"/>
+  <line x1="80" y1="880" x2="720" y2="880" stroke="#343638" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Minimalist Slate-Indigo straight denim silhouette -->
+  <g transform="translate(230, 150)">
+    <rect x="44" y="0" width="252" height="38" fill="#263746"/>
+    <!-- Left leg -->
+    <path d="M44 38 L170 38 L162 210 L146 618 L34 618 L30 220 Z" fill="#2E4051"/>
+    <!-- Right leg -->
+    <path d="M170 38 L296 38 L310 220 L306 618 L194 618 L178 210 Z" fill="#354A5D"/>
+    <!-- Fly & pocket stitching -->
+    <line x1="170" y1="38" x2="170" y2="176" stroke="#1E2B37" stroke-width="2"/>
+    <path d="M44 102 Q90 104 108 38" stroke="#8999A5" stroke-opacity="0.32" stroke-width="1.5"/>
+    <path d="M296 102 Q250 104 232 38" stroke="#8999A5" stroke-opacity="0.32" stroke-width="1.5"/>
+    <!-- Belt loops -->
+    <rect x="74" y="0" width="8" height="38" fill="#1D2A35"/>
+    <rect x="166" y="0" width="8" height="38" fill="#1D2A35"/>
+    <rect x="258" y="0" width="8" height="38" fill="#1D2A35"/>
+    <!-- Clean hem -->
+    <rect x="34" y="596" width="112" height="22" fill="#233240"/>
+    <rect x="194" y="596" width="112" height="22" fill="#233240"/>
+  </g>
+  <text x="80" y="918" fill="#343638" fill-opacity="0.5" font-family="monospace" font-size="14" letter-spacing="2.5">DENIM / STUDIO PLATE</text>
+</svg>

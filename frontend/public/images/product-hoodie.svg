@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#EAE7E0"/>
+  <line x1="80" y1="880" x2="720" y2="880" stroke="#343638" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Minimalist Graphite heavyweight hoodie silhouette -->
+  <g transform="translate(170, 170)">
+    <!-- Hood -->
+    <path d="M148 92 C148 28 312 28 312 92 L292 132 L168 132 Z" fill="#2C2E30"/>
+    <path d="M174 96 C174 52 286 52 286 96 L270 124 L190 124 Z" fill="#232527"/>
+    <!-- Sleeves -->
+    <path d="M108 106 L18 288 L36 516 L116 516 L124 300 L144 196 Z" fill="#2F3133"/>
+    <path d="M352 106 L442 288 L424 516 L344 516 L336 300 L316 196 Z" fill="#3C3E41"/>
+    <!-- Body -->
+    <path d="M108 106 L352 106 L360 554 L100 554 Z" fill="#343638"/>
+    <!-- Kangaroo pocket -->
+    <path d="M150 384 L310 384 L326 488 L134 488 Z" fill="#2E3032" stroke="#8999A5" stroke-opacity="0.16" stroke-width="1.5"/>
+    <!-- Ribbing -->
+    <rect x="100" y="516" width="260" height="38" fill="#282A2C"/>
+    <rect x="36" y="486" width="80" height="30" fill="#282A2C"/>
+    <rect x="344" y="486" width="80" height="30" fill="#282A2C"/>
+  </g>
+  <text x="80" y="918" fill="#343638" fill-opacity="0.5" font-family="monospace" font-size="14" letter-spacing="2.5">FLEECE / STUDIO PLATE</text>
+</svg>

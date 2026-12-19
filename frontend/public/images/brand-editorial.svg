@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 840" fill="none">
+  <!-- Urban Concrete Brand Lookbook Plate — replace with editorial photograph -->
+  <rect width="1200" height="840" fill="#CFCAC0"/>
+  <rect x="0" y="0" width="540" height="840" fill="#263746"/>
+  <rect x="540" y="0" width="660" height="520" fill="#DDD9D0"/>
+  <rect x="540" y="520" width="660" height="320" fill="#A69D91" fill-opacity="0.45"/>
+  <!-- Architectural grid -->
+  <line x1="540" y1="0" x2="540" y2="840" stroke="#343638" stroke-opacity="0.16" stroke-width="1"/>
+  <line x1="0" y1="520" x2="1200" y2="520" stroke="#343638" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Navy fabric swatch planes -->
+  <rect x="96" y="120" width="348" height="440" fill="#1E2C38"/>
+  <rect x="128" y="152" width="284" height="376" stroke="#8999A5" stroke-opacity="0.35" stroke-width="1"/>
+  <!-- Weave texture lines -->
+  <g stroke="#8999A5" stroke-opacity="0.12" stroke-width="1">
+    <line x1="128" y1="220" x2="412" y2="220"/>
+    <line x1="128" y1="280" x2="412" y2="280"/>
+    <line x1="128" y1="340" x2="412" y2="340"/>
+    <line x1="128" y1="400" x2="412" y2="400"/>
+    <line x1="128" y1="460" x2="412" y2="460"/>
+  </g>
+  <!-- Right architectural garment blocks representing palette -->
+  <rect x="640" y="140" width="220" height="290" fill="#F5F4F0"/>
+  <rect x="890" y="190" width="210" height="240" fill="#8999A5" fill-opacity="0.55"/>
+  <rect x="640" y="575" width="460" height="2" fill="#343638" fill-opacity="0.35"/>
+  <text x="640" y="618" fill="#343638" fill-opacity="0.72" font-family="monospace" font-size="16" letter-spacing="3">PALETTE / NAVY · STONE · DUSTY BLUE</text>
+  <text x="640" y="648" fill="#343638" fill-opacity="0.5" font-family="monospace" font-size="13" letter-spacing="2">LOOKBOOK PLATE 02</text>
+  <text x="96" y="620" fill="#F5F4F0" fill-opacity="0.7" font-family="monospace" font-size="15" letter-spacing="3">MATERIAL STUDY</text>
+</svg>

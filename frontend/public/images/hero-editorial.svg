@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1200" fill="none">
+  <!-- Urban Concrete Editorial Hero Plate — replace with campaign photograph -->
+  <rect width="960" height="1200" fill="#C9C4BA"/>
+  <!-- Architectural concrete shadow planes -->
+  <rect x="0" y="0" width="960" height="840" fill="#D2CEC5"/>
+  <rect x="610" y="0" width="350" height="1200" fill="#BEB9AE"/>
+  <polygon points="0,840 610,700 610,1200 0,1200" fill="#B5B0A4"/>
+  <!-- Subtle architectural grid joints -->
+  <line x1="0" y1="420" x2="960" y2="420" stroke="#343638" stroke-opacity="0.1" stroke-width="1"/>
+  <line x1="610" y1="0" x2="610" y2="1200" stroke="#343638" stroke-opacity="0.14" stroke-width="1"/>
+  <line x1="305" y1="0" x2="305" y2="840" stroke="#343638" stroke-opacity="0.08" stroke-width="1"/>
+  <!-- Oversized structured jacket silhouette (Deep Navy) -->
+  <g transform="translate(215, 250)">
+    <path d="M190 44 L265 44 L288 86 L252 102 L190 88 L128 102 L92 86 L115 44 Z" fill="#1E2C38"/>
+    <!-- Collar -->
+    <path d="M168 20 L265 20 L282 64 L228 84 L168 64 Z" fill="#263746"/>
+    <!-- Left sleeve -->
+    <path d="M98 78 L14 275 L22 508 L112 508 L126 286 L150 185 Z" fill="#21303D"/>
+    <!-- Right sleeve -->
+    <path d="M358 78 L442 275 L434 508 L344 508 L330 286 L306 185 Z" fill="#2C3F50"/>
+    <!-- Main torso -->
+    <path d="M112 72 L344 72 L364 565 L92 565 Z" fill="#263746"/>
+    <!-- Placket & subtle tonal buttons -->
+    <line x1="228" y1="84" x2="228" y2="565" stroke="#18242E" stroke-width="2"/>
+    <circle cx="242" cy="175" r="5" fill="#8999A5" fill-opacity="0.65"/>
+    <circle cx="242" cy="260" r="5" fill="#8999A5" fill-opacity="0.65"/>
+    <circle cx="242" cy="345" r="5" fill="#8999A5" fill-opacity="0.65"/>
+    <circle cx="242" cy="430" r="5" fill="#8999A5" fill-opacity="0.65"/>
+    <!-- Patch pockets -->
+    <rect x="118" y="340" width="84" height="106" fill="#202F3C" stroke="#8999A5" stroke-opacity="0.22" stroke-width="1.5"/>
+    <line x1="118" y1="364" x2="202" y2="364" stroke="#8999A5" stroke-opacity="0.22" stroke-width="1.5"/>
+    <rect x="258" y="340" width="84" height="106" fill="#202F3C" stroke="#8999A5" stroke-opacity="0.22" stroke-width="1.5"/>
+    <line x1="258" y1="364" x2="342" y2="364" stroke="#8999A5" stroke-opacity="0.22" stroke-width="1.5"/>
+    <!-- Collar fold -->
+    <path d="M156 58 L228 112 L300 58 L280 28 L228 60 L176 28 Z" fill="#1D2B37"/>
+    <!-- Subtle inner hem highlight -->
+    <rect x="92" y="544" width="272" height="21" fill="#1D2B37"/>
+  </g>
+  <!-- Subtle horizontal architectural frame accent -->
+  <rect x="72" y="1068" width="140" height="2" fill="#263746"/>
+  <text x="72" y="1108" fill="#343638" fill-opacity="0.72" font-family="monospace" font-size="18" letter-spacing="3">SOUL / URBAN CONCRETE</text>
+  <text x="72" y="1136" fill="#343638" fill-opacity="0.48" font-family="monospace" font-size="13" letter-spacing="2">EDITORIAL PLATE 01</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#EAE7E0"/>
+  <line x1="80" y1="880" x2="720" y2="880" stroke="#343638" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Minimalist Mushroom heavyweight boxy tee silhouette -->
+  <g transform="translate(155, 200)">
+    <!-- Collar -->
+    <path d="M172 34 C196 86 294 86 318 34 L300 18 C278 58 212 58 190 18 Z" fill="#8E8579"/>
+    <!-- Sleeves -->
+    <path d="M108 42 L0 162 L78 242 L124 188 Z" fill="#9A9185"/>
+    <path d="M382 42 L490 162 L412 242 L366 188 Z" fill="#B0A79B"/>
+    <!-- Boxy torso -->
+    <path d="M108 42 L176 30 C198 78 292 78 314 30 L382 42 L386 488 L104 488 Z" fill="#A69D91"/>
+    <!-- Bottom hem seam -->
+    <line x1="104" y1="464" x2="386" y2="464" stroke="#857C70" stroke-width="1.5"/>
+  </g>
+  <text x="80" y="918" fill="#343638" fill-opacity="0.5" font-family="monospace" font-size="14" letter-spacing="2.5">JERSEY / STUDIO PLATE</text>
+</svg>
