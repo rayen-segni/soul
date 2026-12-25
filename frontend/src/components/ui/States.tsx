@@ -5,9 +5,11 @@ import type { OrderStatus } from "@/types/api";
 export function LoadingState({
   label = "Loading...",
   className,
+  tone = "brand",
 }: {
   label?: string;
   className?: string;
+  tone?: "brand" | "neutral";
 }) {
   return (
     <div
@@ -18,7 +20,10 @@ export function LoadingState({
         className,
       )}
     >
-      <Loader2 className="h-5 w-5 animate-spin text-navy" aria-hidden="true" />
+      <Loader2
+        className={cn("h-5 w-5 animate-spin", tone === "brand" ? "text-navy" : "text-graphite")}
+        aria-hidden="true"
+      />
       <span>{label}</span>
     </div>
   );
@@ -29,11 +34,13 @@ export function EmptyState({
   description,
   action,
   className,
+  tone = "brand",
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
   className?: string;
+  tone?: "brand" | "neutral";
 }) {
   return (
     <div
@@ -42,7 +49,14 @@ export function EmptyState({
         className,
       )}
     >
-      <h3 className="font-heading text-lg font-medium text-navy">{title}</h3>
+      <h3
+        className={cn(
+          "font-heading text-lg font-medium",
+          tone === "brand" ? "text-navy" : "text-graphite",
+        )}
+      >
+        {title}
+      </h3>
       {description && <p className="max-w-md text-sm text-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -90,7 +104,7 @@ export function InlineAlert({
   const styles = {
     error: "border-danger/30 bg-danger-bg text-danger",
     success: "border-success/30 bg-success-bg text-success",
-    info: "border-dusty-blue/50 bg-stone-light text-navy",
+    info: "border-line bg-stone-light text-navy",
   }[tone];
 
   return (
@@ -105,17 +119,28 @@ export function InlineAlert({
 
 const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
   PENDING: "border-warning/30 bg-warning-bg text-warning",
-  CONFIRMED: "border-dusty-blue/60 bg-stone-light text-navy",
+  CONFIRMED: "border-line bg-stone-light text-navy",
   COMPLETED: "border-success/30 bg-success-bg text-success",
   CANCELLED: "border-danger/30 bg-danger-bg text-danger",
 };
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+export function OrderStatusBadge({
+  status,
+  tone = "brand",
+}: {
+  status: OrderStatus;
+  tone?: "brand" | "neutral";
+}) {
+  const statusStyle =
+    tone === "neutral" && status === "CONFIRMED"
+      ? "border-line bg-stone-light text-graphite"
+      : ORDER_STATUS_STYLE[status];
+
   return (
     <span
       className={cn(
         "inline-flex items-center border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em]",
-        ORDER_STATUS_STYLE[status],
+        statusStyle,
       )}
     >
       {status}

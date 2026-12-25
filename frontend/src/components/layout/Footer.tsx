@@ -8,7 +8,7 @@ export function Footer() {
   );
 
   return (
-    <footer className="mt-auto border-t border-cloud/15 bg-navy text-cloud">
+    <footer className="mt-auto border-t border-cloud/15 bg-black text-cloud">
       <div className="container-editorial py-14">
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
@@ -34,7 +34,7 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dusty-blue">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cloud/80">
               Explore
             </h2>
             <ul className="mt-4 flex flex-col gap-2.5 text-sm text-cloud/75">
@@ -49,7 +49,7 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dusty-blue">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cloud/80">
               Account
             </h2>
             <ul className="mt-4 flex flex-col gap-2.5 text-sm text-cloud/75">
@@ -72,7 +72,7 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-3">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dusty-blue">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cloud/80">
               Preorders
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-cloud/70">

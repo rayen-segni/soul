@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ImagePlus, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { getProductImage } from "@/config/media";
 import {
   feedbacksApi,
@@ -11,10 +11,15 @@ import {
   usersApi,
 } from "@/lib/api/client";
 import { formatApiErrorMessage } from "@/lib/api/errors";
-import { productFormSchema, registerSchema } from "@/lib/validation/schemas";
+import {
+  productFormSchema,
+  profileUpdateSchema,
+  registerSchema,
+} from "@/lib/validation/schemas";
 import { cn, formatDate } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Textarea } from "@/components/ui/Field";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Input } from "@/components/ui/Field";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
 import {
   EmptyState,
@@ -22,6 +27,9 @@ import {
   LoadingState,
   OrderStatusBadge,
 } from "@/components/ui/States";
+import { useAuth } from "@/features/auth/AuthContext";
+import { ProductFormModal, type ProductFormValues } from "@/features/admin/ProductFormModal";
+import { UserFormModal, type UserFormValues } from "@/features/admin/UserFormModal";
 import type {
   FeedbackResponse,
   OrderResponse,
@@ -29,6 +37,7 @@ import type {
   ProductResponse,
   UserResponse,
   UserRole,
+  UserUpdateRequest,
 } from "@/types/api";
 
 type AdminTab = "products" | "orders" | "users" | "feedbacks";
@@ -40,6 +49,10 @@ const ORDER_STATUS_NEXT: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: ["CANCELLED"],
 };
 
+function isAllowedOrderStatus(current: OrderStatus, next: string): next is OrderStatus {
+  return ORDER_STATUS_NEXT[current].some((status) => status === next);
+}
+
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -48,7 +61,19 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
+const createEmptyUserForm = (): UserFormValues => ({
+  first_name: "",
+  last_name: "",
+  age: "25",
+  phone: "",
+  home_address: "",
+  password: "",
+  role: "USER",
+});
+
 export function AdminDashboard() {
+  const { user: currentUser } = useAuth();
+  const canManageRoles = currentUser?.role === "ADMIN";
   const [tab, setTab] = useState<AdminTab>("products");
   const [feedbackBanner, setFeedbackBanner] = useState<{
     tone: "error" | "success";
@@ -65,12 +90,16 @@ export function AdminDashboard() {
   // Filters
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [fbUserIdFilter, setFbUserIdFilter] = useState("");
+  const [updatingOrderStatusIds, setUpdatingOrderStatusIds] = useState<Set<string>>(
+    new Set(),
+  );
 
   // Product form
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
-  const [productForm, setProductForm] = useState({
+  const [productFormError, setProductFormError] = useState<string | null>(null);
+  const [productForm, setProductForm] = useState<ProductFormValues>({
     reference: "",
     name: "",
     unit_price: "",
@@ -98,9 +127,12 @@ export function AdminDashboard() {
     };
   }, [selectedPictureFile]);
 
-  // User create form
+  // User create/edit form
   const [showUserForm, setShowUserForm] = useState(false);
-  const [userForm, setUserForm] = useState({
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
+  const [userFormError, setUserFormError] = useState<string | null>(null);
+  const [userForm, setUserForm] = useState<UserFormValues>({
     first_name: "",
     last_name: "",
     age: "25",
@@ -114,8 +146,8 @@ export function AdminDashboard() {
     setFeedbackBanner({ tone, message });
   };
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (showLoader = true) => {
+    if (showLoader) setLoading(true);
     try {
       const [prodRes, ordRes, usrRes, fbRes] = await Promise.all([
         productsApi.list({ include_inactive: true, page: 1, page_size: 100 }),
@@ -138,7 +170,7 @@ export function AdminDashboard() {
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to load admin data."));
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, [orderStatusFilter, fbUserIdFilter]);
 
@@ -158,6 +190,7 @@ export function AdminDashboard() {
 
   const openCreateProduct = () => {
     setEditingProductId(null);
+    setProductFormError(null);
     setProductForm({
       reference: "",
       name: "",
@@ -174,6 +207,7 @@ export function AdminDashboard() {
 
   const openEditProduct = (product: ProductResponse) => {
     setEditingProductId(product.id);
+    setProductFormError(null);
     setProductForm({
       reference: product.reference,
       name: product.name,
@@ -188,6 +222,22 @@ export function AdminDashboard() {
     setShowProductForm(true);
   };
 
+  const closeProductForm = () => {
+    if (savingProduct) return;
+    setShowProductForm(false);
+    setEditingProductId(null);
+    setProductFormError(null);
+    resetPictureState(null);
+  };
+
+  const updateProductForm = <K extends keyof ProductFormValues>(
+    field: K,
+    value: ProductFormValues[K],
+  ) => {
+    setProductForm((current) => ({ ...current, [field]: value }));
+    setProductFormError(null);
+  };
+
   const handlePictureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     if (!file) {
@@ -195,14 +245,14 @@ export function AdminDashboard() {
       return;
     }
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      notify("error", "Unsupported image type. Choose a JPEG, PNG, WEBP, or GIF file.");
+      setProductFormError("Unsupported image type. Choose a JPEG, PNG, WEBP, or GIF file.");
       if (pictureInputRef.current) {
         pictureInputRef.current.value = "";
       }
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      notify("error", "Image file is too large. Maximum allowed size is 5 MB.");
+      setProductFormError("Image file is too large. Maximum allowed size is 5 MB.");
       if (pictureInputRef.current) {
         pictureInputRef.current.value = "";
       }
@@ -210,7 +260,7 @@ export function AdminDashboard() {
     }
     setSelectedPictureFile(file);
     setRemoveExistingPicture(false);
-    setFeedbackBanner(null);
+    setProductFormError(null);
   };
 
   const handleClearPicture = () => {
@@ -233,7 +283,7 @@ export function AdminDashboard() {
 
     const parsed = productFormSchema.safeParse(productForm);
     if (!parsed.success) {
-      notify("error", parsed.error.issues[0]?.message ?? "Check product fields.");
+      setProductFormError(parsed.error.issues[0]?.message ?? "Check product fields.");
       return;
     }
 
@@ -255,6 +305,7 @@ export function AdminDashboard() {
     };
 
     setSavingProduct(true);
+    setProductFormError(null);
     let savedProductId = editingProductId;
     const isCreating = !editingProductId;
 
@@ -275,11 +326,10 @@ export function AdminDashboard() {
           }
         } catch (picErr) {
           setEditingProductId(savedProductId);
-          await loadAll();
-          notify(
-            "error",
-            `Product ${payload.reference} was saved, but updating the picture failed: ${formatApiErrorMessage(picErr, "Unable to upload picture.")}`,
-          );
+          await loadAll(false);
+          const message = `Product ${payload.reference} was saved, but updating the picture failed: ${formatApiErrorMessage(picErr, "Unable to upload picture.")}`;
+          setProductFormError(message);
+          notify("error", message);
           return;
         }
       }
@@ -292,10 +342,13 @@ export function AdminDashboard() {
       );
       setShowProductForm(false);
       setEditingProductId(null);
+      setProductFormError(null);
       resetPictureState(null);
-      await loadAll();
+      await loadAll(false);
     } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to save product."));
+      const message = formatApiErrorMessage(err, "Unable to save product.");
+      setProductFormError(message);
+      notify("error", message);
     } finally {
       setSavingProduct(false);
     }
@@ -306,21 +359,44 @@ export function AdminDashboard() {
     try {
       await productsApi.remove(product.id);
       notify("success", `Deleted product ${product.reference}.`);
-      await loadAll();
+      await loadAll(false);
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to delete product."));
     }
   };
 
   /* ---------------- Order Handlers ---------------- */
-  const handleOrderStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
+  const handleOrderStatusChange = async (
+    order: OrderResponse,
+    nextStatusValue: string,
+  ) => {
+    if (!isAllowedOrderStatus(order.status, nextStatusValue)) {
+      notify("error", "That order status transition is not allowed.");
+      return;
+    }
+    if (order.status === nextStatusValue) return;
+
     setFeedbackBanner(null);
+    setUpdatingOrderStatusIds((current) => new Set(current).add(order.id));
     try {
-      await ordersApi.update(orderId, { status: nextStatus });
-      notify("success", `Order status updated to ${nextStatus}.`);
-      await loadAll();
+      const updatedOrder = await ordersApi.update(order.id, { status: nextStatusValue });
+      setOrders((current) => {
+        if (orderStatusFilter && updatedOrder.status !== orderStatusFilter) {
+          return current.filter((item) => item.id !== order.id);
+        }
+        return current.map((item) =>
+          item.id === order.id ? { ...item, ...updatedOrder } : item,
+        );
+      });
+      notify("success", `Order status updated to ${updatedOrder.status}.`);
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to update order status."));
+    } finally {
+      setUpdatingOrderStatusIds((current) => {
+        const next = new Set(current);
+        next.delete(order.id);
+        return next;
+      });
     }
   };
 
@@ -329,50 +405,132 @@ export function AdminDashboard() {
     try {
       await ordersApi.remove(orderId);
       notify("success", "Order deleted.");
-      await loadAll();
+      await loadAll(false);
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to delete order."));
     }
   };
 
   /* ---------------- User Handlers ---------------- */
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedbackBanner(null);
+  const updateUserForm = <K extends keyof UserFormValues>(
+    field: K,
+    value: UserFormValues[K],
+  ) => {
+    setUserForm((current) => ({ ...current, [field]: value }));
+    setUserFormError(null);
+  };
 
-    const parsed = registerSchema.safeParse({
+  const openCreateUser = () => {
+    setEditingUserId(null);
+    setUserForm(createEmptyUserForm());
+    setUserFormError(null);
+    setShowUserForm(true);
+  };
+
+  const openEditUser = (usr: UserResponse) => {
+    setEditingUserId(usr.id);
+    setUserForm({
+      first_name: usr.first_name,
+      last_name: usr.last_name,
+      age: String(usr.age),
+      phone: usr.phone,
+      home_address: usr.home_address,
+      password: "",
+      role: usr.role,
+    });
+    setUserFormError(null);
+    setShowUserForm(true);
+  };
+
+  const closeUserForm = () => {
+    if (savingUser) return;
+    setShowUserForm(false);
+    setEditingUserId(null);
+    setUserFormError(null);
+  };
+
+  const handleSaveUser = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (savingUser) return;
+    setFeedbackBanner(null);
+    setUserFormError(null);
+
+    const profile = profileUpdateSchema.safeParse({
       first_name: userForm.first_name,
       last_name: userForm.last_name,
       age: userForm.age,
       phone: userForm.phone,
       home_address: userForm.home_address,
-      password: userForm.password,
     });
-    if (!parsed.success) {
-      notify("error", parsed.error.issues[0]?.message ?? "Check user fields.");
+    if (!profile.success) {
+      const message = profile.error.issues[0]?.message ?? "Check user fields.";
+      setUserFormError(message);
       return;
     }
 
+    if (editingUserId) {
+      const payload: UserUpdateRequest = { ...profile.data };
+      if (userForm.password) {
+        const password = registerSchema.shape.password.safeParse(userForm.password);
+        if (!password.success) {
+          setUserFormError(password.error.issues[0]?.message ?? "Check the new password.");
+          return;
+        }
+        payload.password = password.data;
+      }
+      if (canManageRoles) payload.role = userForm.role;
+
+      setSavingUser(true);
+      try {
+        const updated = await usersApi.update(editingUserId, payload);
+        notify("success", `Updated user ${updated.phone}.`);
+        setShowUserForm(false);
+        setEditingUserId(null);
+        setUserFormError(null);
+        setUserForm(createEmptyUserForm());
+        await loadAll();
+      } catch (err) {
+        const message = formatApiErrorMessage(err, "Unable to update user.");
+        setUserFormError(message);
+        notify("error", message);
+      } finally {
+        setSavingUser(false);
+      }
+      return;
+    }
+
+    const parsed = registerSchema.safeParse({
+      ...profile.data,
+      password: userForm.password,
+    });
+    if (!parsed.success) {
+      setUserFormError(parsed.error.issues[0]?.message ?? "Check user fields.");
+      return;
+    }
+
+    setSavingUser(true);
     try {
-      await usersApi.create({ ...parsed.data, role: userForm.role, is_active: true });
-      notify("success", `Created ${userForm.role} user ${parsed.data.phone}.`);
-      setShowUserForm(false);
-      setUserForm({
-        first_name: "",
-        last_name: "",
-        age: "25",
-        phone: "",
-        home_address: "",
-        password: "",
-        role: "USER",
+      const created = await usersApi.create({
+        ...parsed.data,
+        ...(canManageRoles ? { role: userForm.role } : {}),
+        is_active: true,
       });
+      notify("success", `Created ${created.role} user ${created.phone}.`);
+      setShowUserForm(false);
+      setUserFormError(null);
+      setUserForm(createEmptyUserForm());
       await loadAll();
     } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to create user."));
+      const message = formatApiErrorMessage(err, "Unable to create user.");
+      setUserFormError(message);
+      notify("error", message);
+    } finally {
+      setSavingUser(false);
     }
   };
 
   const handleToggleUserRole = async (usr: UserResponse) => {
+    if (!canManageRoles) return;
     const nextRole: UserRole = usr.role === "ADMIN" ? "USER" : "ADMIN";
     setFeedbackBanner(null);
     try {
@@ -429,26 +587,26 @@ export function AdminDashboard() {
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-mushroom">Products</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-navy">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Products</p>
+          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
             {products.length}
           </p>
         </div>
         <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-mushroom">Orders</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-navy">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Orders</p>
+          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
             {orders.length}
           </p>
         </div>
         <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-mushroom">Users</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-navy">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Users</p>
+          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
             {users.length}
           </p>
         </div>
         <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-mushroom">Feedback</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-navy">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Feedback</p>
+          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
             {feedbacks.length}
           </p>
         </div>
@@ -469,7 +627,7 @@ export function AdminDashboard() {
             className={cn(
               "-mb-px border-b-2 px-4 py-3 text-xs font-medium uppercase tracking-[0.12em] transition-colors cursor-pointer",
               tab === item.id
-                ? "border-navy text-navy"
+                ? "border-navy text-graphite"
                 : "border-transparent text-muted hover:text-graphite",
             )}
           >
@@ -479,7 +637,7 @@ export function AdminDashboard() {
       </div>
 
       {loading ? (
-        <LoadingState label="Loading management data..." />
+        <LoadingState label="Loading management data..." tone="neutral" />
       ) : (
         <>
           {/* PRODUCTS TAB */}
@@ -492,200 +650,31 @@ export function AdminDashboard() {
                 </Button>
               </div>
 
-              {showProductForm && (
-                <form
-                  onSubmit={handleSaveProduct}
-                  className="grid gap-4 border border-line bg-cloud p-6 sm:grid-cols-2"
-                >
-                  <h2 className="font-heading text-lg font-medium text-navy sm:col-span-2">
-                    {editingProductId ? "Edit product" : "Create product"}
-                  </h2>
-                  <Input
-                    label="Reference"
-                    value={productForm.reference}
-                    onChange={(e) =>
-                      setProductForm((f) => ({ ...f, reference: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Name"
-                    value={productForm.name}
-                    onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
-                    required
-                  />
-                  <Input
-                    label="Unit price"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={productForm.unit_price}
-                    onChange={(e) =>
-                      setProductForm((f) => ({ ...f, unit_price: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Quantity"
-                    type="number"
-                    min="0"
-                    value={productForm.quantity}
-                    onChange={(e) =>
-                      setProductForm((f) => ({ ...f, quantity: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Colors (comma-separated)"
-                    value={productForm.available_colors}
-                    onChange={(e) =>
-                      setProductForm((f) => ({ ...f, available_colors: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Sizes (comma-separated)"
-                    value={productForm.available_sizes}
-                    onChange={(e) =>
-                      setProductForm((f) => ({ ...f, available_sizes: e.target.value }))
-                    }
-                    required
-                  />
-                  <div className="sm:col-span-2">
-                    <Textarea
-                      label="Description"
-                      rows={3}
-                      value={productForm.description}
-                      onChange={(e) =>
-                        setProductForm((f) => ({ ...f, description: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label
-                      htmlFor="product-picture"
-                      className="text-xs font-medium uppercase tracking-[0.08em] text-graphite"
-                    >
-                      Product picture
-                    </label>
-                    <div className="flex flex-col gap-4 border border-line bg-stone-light/40 p-4 sm:flex-row sm:items-center">
-                      <div className="relative h-28 w-24 shrink-0 overflow-hidden border border-line-strong bg-cloud">
-                        {picturePreviewUrl ? (
-                          <Image
-                            src={picturePreviewUrl}
-                            alt="Selected product picture preview"
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        ) : existingPictureUrl && !removeExistingPicture ? (
-                          <Image
-                            src={existingPictureUrl}
-                            alt={productForm.name || "Current product picture"}
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-mushroom">
-                            <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                            <span className="text-[10px] uppercase tracking-[0.08em]">
-                              No image
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-1 flex-col gap-2">
-                        <input
-                          ref={pictureInputRef}
-                          id="product-picture"
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif"
-                          onChange={handlePictureChange}
-                          className="block w-full text-xs text-graphite file:mr-3 file:cursor-pointer file:border file:border-navy file:bg-navy file:px-3 file:py-1.5 file:text-xs file:font-medium file:uppercase file:tracking-[0.08em] file:text-cloud hover:file:bg-navy-hover"
-                        />
-                        <p className="text-xs text-muted">
-                          JPEG, PNG, WEBP, or GIF up to 5 MB. Stored on the backend in{" "}
-                          <code className="font-mono text-[11px]">pcitures/</code>.
-                        </p>
-                        {selectedPictureFile && (
-                          <div className="flex items-center gap-3 text-xs text-graphite">
-                            <span className="truncate font-medium">
-                              {selectedPictureFile.name}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={handleClearPicture}
-                              className="inline-flex shrink-0 items-center gap-1 uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
-                            >
-                              <X className="h-3 w-3" aria-hidden="true" />
-                              Clear
-                            </button>
-                          </div>
-                        )}
-                        {!selectedPictureFile && existingPictureUrl && !removeExistingPicture && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={handleClearPicture}
-                              className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3" aria-hidden="true" />
-                              Remove current picture
-                            </button>
-                          </div>
-                        )}
-                        {!selectedPictureFile && existingPictureUrl && removeExistingPicture && (
-                          <div className="flex items-center gap-3 text-xs">
-                            <span className="text-muted">
-                              Picture will be removed on save.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setRemoveExistingPicture(false)}
-                              className="uppercase tracking-[0.08em] text-navy hover:underline cursor-pointer"
-                            >
-                              Keep picture
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-sm text-graphite sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={productForm.is_active}
-                      onChange={(e) =>
-                        setProductForm((f) => ({ ...f, is_active: e.target.checked }))
-                      }
-                    />
-                    Active (visible in public catalog)
-                  </label>
-                  <div className="flex gap-2 sm:col-span-2">
-                    <Button type="submit" size="sm" loading={savingProduct}>
-                      Save product
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={savingProduct}
-                      onClick={() => {
-                        setShowProductForm(false);
-                        setEditingProductId(null);
-                        resetPictureState(null);
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              )}
+              <ProductFormModal
+                open={showProductForm}
+                editing={Boolean(editingProductId)}
+                saving={savingProduct}
+                form={productForm}
+                error={productFormError}
+                existingPictureUrl={existingPictureUrl}
+                selectedPictureFile={selectedPictureFile}
+                picturePreviewUrl={picturePreviewUrl}
+                removeExistingPicture={removeExistingPicture}
+                pictureInputRef={pictureInputRef}
+                onChange={updateProductForm}
+                onPictureChange={handlePictureChange}
+                onClearPicture={handleClearPicture}
+                onKeepPicture={() => setRemoveExistingPicture(false)}
+                onSubmit={handleSaveProduct}
+                onClose={closeProductForm}
+              />
 
               {products.length === 0 ? (
-                <EmptyState title="No products yet" description="Create your first catalog piece above." />
+                <EmptyState
+                  title="No products yet"
+                  description="Create your first catalog piece above."
+                  tone="neutral"
+                />
               ) : (
                 <div className="overflow-x-auto border border-line bg-cloud">
                   <table className="w-full min-w-[700px] border-collapse text-left text-sm">
@@ -717,14 +706,14 @@ export function AdminDashboard() {
                               />
                             </div>
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs text-mushroom">
+                          <td className="px-4 py-3 font-mono text-xs text-graphite">
                             {product.reference}
                           </td>
                           <td className="px-4 py-3 font-medium text-graphite">
                             {product.name}
                           </td>
                           <td className="px-4 py-3">
-                            <PriceDisplay amount={product.unit_price} className="text-sm" />
+                            <PriceDisplay amount={product.unit_price} tone="neutral" className="text-sm" />
                           </td>
                           <td className="px-4 py-3 tabular-nums text-graphite">
                             {product.quantity}
@@ -741,7 +730,7 @@ export function AdminDashboard() {
                               <button
                                 type="button"
                                 onClick={() => openEditProduct(product)}
-                                className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-navy hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-graphite hover:underline cursor-pointer"
                               >
                                 <Pencil className="h-3 w-3" /> Edit
                               </button>
@@ -768,22 +757,23 @@ export function AdminDashboard() {
           {tab === "orders" && (
             <div className="flex flex-col gap-5">
               <div className="w-full sm:w-56">
-                <Select
+                <CustomSelect
                   label="Filter by status"
                   value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  tone="neutral"
+                  onValueChange={setOrderStatusFilter}
                   options={[
                     { value: "", label: "All statuses" },
-                    { value: "PENDING", label: "PENDING" },
-                    { value: "CONFIRMED", label: "CONFIRMED" },
-                    { value: "COMPLETED", label: "COMPLETED" },
-                    { value: "CANCELLED", label: "CANCELLED" },
+                    { value: "PENDING", label: "Pending" },
+                    { value: "CONFIRMED", label: "Confirmed" },
+                    { value: "COMPLETED", label: "Completed" },
+                    { value: "CANCELLED", label: "Cancelled" },
                   ]}
                 />
               </div>
 
               {orders.length === 0 ? (
-                <EmptyState title="No orders found" />
+                <EmptyState title="No orders found" tone="neutral" />
               ) : (
                 <div className="overflow-x-auto border border-line bg-cloud">
                   <table className="w-full min-w-[820px] border-collapse text-left text-sm">
@@ -817,32 +807,40 @@ export function AdminDashboard() {
                             </p>
                           </td>
                           <td className="px-4 py-3">
-                            <PriceDisplay amount={order.total_price} className="text-sm" />
+                            <PriceDisplay amount={order.total_price} tone="neutral" className="text-sm" />
                           </td>
                           <td className="px-4 py-3 text-xs uppercase tracking-[0.08em] text-muted">
                             {order.user_id ? "Account" : "Guest"}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col gap-1.5">
-                              <OrderStatusBadge status={order.status} />
+                              <OrderStatusBadge status={order.status} tone="neutral" />
                               {ORDER_STATUS_NEXT[order.status].length > 1 && (
-                                <select
-                                  aria-label={`Change status for order ${order.id}`}
-                                  value={order.status}
-                                  onChange={(e) =>
-                                    void handleOrderStatusChange(
-                                      order.id,
-                                      e.target.value as OrderStatus,
-                                    )
-                                  }
-                                  className="border border-line-strong bg-cloud px-2 py-1 text-xs"
+                                <div
+                                  className="w-40"
+                                  aria-busy={updatingOrderStatusIds.has(order.id)}
                                 >
-                                  {ORDER_STATUS_NEXT[order.status].map((s) => (
-                                    <option key={s} value={s}>
-                                      {s}
-                                    </option>
-                                  ))}
-                                </select>
+                                  <CustomSelect
+                                    id={`order-status-${order.id}`}
+                                    label="Change status"
+                                    value={order.status}
+                                    tone="neutral"
+                                    disabled={updatingOrderStatusIds.has(order.id)}
+                                    onValueChange={(value) =>
+                                      void handleOrderStatusChange(order, value)
+                                    }
+                                    options={ORDER_STATUS_NEXT[order.status].map((status) => ({
+                                      value: status,
+                                      label:
+                                        status.charAt(0) + status.slice(1).toLowerCase(),
+                                    }))}
+                                  />
+                                  {updatingOrderStatusIds.has(order.id) && (
+                                    <span role="status" className="text-[11px] text-muted">
+                                      Updating status…
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </td>
@@ -871,91 +869,23 @@ export function AdminDashboard() {
           {tab === "users" && (
             <div className="flex flex-col gap-5">
               <div className="flex justify-end">
-                <Button size="sm" onClick={() => setShowUserForm((v) => !v)}>
+                <Button size="sm" onClick={openCreateUser}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  New user
+                  Add user
                 </Button>
               </div>
 
-              {showUserForm && (
-                <form
-                  onSubmit={handleCreateUser}
-                  className="grid gap-4 border border-line bg-cloud p-6 sm:grid-cols-2"
-                >
-                  <Input
-                    label="First name"
-                    value={userForm.first_name}
-                    onChange={(e) =>
-                      setUserForm((f) => ({ ...f, first_name: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Last name"
-                    value={userForm.last_name}
-                    onChange={(e) =>
-                      setUserForm((f) => ({ ...f, last_name: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Age"
-                    type="number"
-                    min={13}
-                    max={120}
-                    value={userForm.age}
-                    onChange={(e) => setUserForm((f) => ({ ...f, age: e.target.value }))}
-                    required
-                  />
-                  <Input
-                    label="Phone"
-                    value={userForm.phone}
-                    onChange={(e) => setUserForm((f) => ({ ...f, phone: e.target.value }))}
-                    required
-                  />
-                  <Input
-                    label="Home address"
-                    value={userForm.home_address}
-                    onChange={(e) =>
-                      setUserForm((f) => ({ ...f, home_address: e.target.value }))
-                    }
-                    required
-                  />
-                  <Input
-                    label="Password"
-                    type="password"
-                    value={userForm.password}
-                    onChange={(e) =>
-                      setUserForm((f) => ({ ...f, password: e.target.value }))
-                    }
-                    required
-                  />
-                  <Select
-                    label="Role"
-                    value={userForm.role}
-                    onChange={(e) =>
-                      setUserForm((f) => ({ ...f, role: e.target.value as UserRole }))
-                    }
-                    options={[
-                      { value: "USER", label: "USER" },
-                      { value: "ADMIN", label: "ADMIN" },
-                    ]}
-                  />
-                  <div className="flex items-end gap-2">
-                    <Button type="submit" size="sm">
-                      Create user
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setShowUserForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              )}
+              <UserFormModal
+                open={showUserForm}
+                editing={Boolean(editingUserId)}
+                saving={savingUser}
+                canManageRoles={canManageRoles}
+                form={userForm}
+                error={userFormError}
+                onChange={updateUserForm}
+                onSubmit={handleSaveUser}
+                onClose={closeUserForm}
+              />
 
               <div className="overflow-x-auto border border-line bg-cloud">
                 <table className="w-full min-w-[740px] border-collapse text-left text-sm">
@@ -975,10 +905,10 @@ export function AdminDashboard() {
                           <p className="font-medium text-graphite">
                             {usr.first_name} {usr.last_name}
                           </p>
-                          <p className="font-mono text-[10px] text-mushroom">{usr.id}</p>
+                          <p className="font-mono text-[10px] text-muted">{usr.id}</p>
                         </td>
                         <td className="px-4 py-3 text-graphite">{usr.phone}</td>
-                        <td className="px-4 py-3 text-xs font-medium uppercase tracking-[0.08em] text-navy">
+                        <td className="px-4 py-3 text-xs font-medium uppercase tracking-[0.08em] text-graphite">
                           {usr.role}
                         </td>
                         <td className="px-4 py-3 text-xs uppercase tracking-[0.08em]">
@@ -989,18 +919,27 @@ export function AdminDashboard() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex justify-end gap-3 text-xs uppercase tracking-[0.08em]">
+                          <div className="flex flex-wrap justify-end gap-3 text-xs uppercase tracking-[0.08em]">
                             <button
                               type="button"
-                              onClick={() => void handleToggleUserRole(usr)}
-                              className="text-navy hover:underline cursor-pointer"
+                              onClick={() => openEditUser(usr)}
+                              className="text-graphite hover:underline cursor-pointer"
                             >
-                              {usr.role === "ADMIN" ? "Set USER" : "Promote ADMIN"}
+                              Edit
                             </button>
+                            {canManageRoles && (
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleUserRole(usr)}
+                                className="text-graphite hover:underline cursor-pointer"
+                              >
+                                {usr.role === "ADMIN" ? "Set USER" : "Promote ADMIN"}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => void handleToggleUserActive(usr)}
-                              className="text-muted hover:text-navy hover:underline cursor-pointer"
+                              className="text-muted hover:text-graphite hover:underline cursor-pointer"
                             >
                               {usr.is_active ? "Deactivate" : "Activate"}
                             </button>
@@ -1039,7 +978,7 @@ export function AdminDashboard() {
               </div>
 
               {feedbacks.length === 0 ? (
-                <EmptyState title="No feedback entries found" />
+                <EmptyState title="No feedback entries found" tone="neutral" />
               ) : (
                 <div className="flex flex-col divide-y divide-line border border-line bg-cloud">
                   {feedbacks.map((fb) => (
@@ -1049,12 +988,12 @@ export function AdminDashboard() {
                     >
                       <div className="flex flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <span className="uppercase tracking-[0.1em] text-mushroom">
+                          <span className="uppercase tracking-[0.1em] text-muted">
                             {fb.is_anonymous ? "Anonymous" : `User ${fb.user_id}`}
                           </span>
                           {fb.rating !== null && (
-                            <span className="inline-flex items-center gap-1 font-medium text-navy">
-                              <Star className="h-3 w-3 fill-navy text-navy" />
+                            <span className="inline-flex items-center gap-1 font-medium text-graphite">
+                              <Star className="h-3 w-3 fill-graphite text-graphite" />
                               {fb.rating}/5
                             </span>
                           )}

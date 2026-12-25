@@ -7,9 +7,10 @@
 
 ## Product Components
 
-- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Displays editorial product photography or a catalog plate, reference code, name, tabular price, color swatches (mapped via `getColorSwatchHex`), and unavailable indicator when `quantity <= 0`.
+- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, site brand, product name/price/available sizes, an unavailable state, a visit-only favorite toggle, product details navigation, and a preorder action tied to the existing preorder flow.
 - **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 viewer with keyboard-accessible thumbnail strip.
-- **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`.
+- **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects staged search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`. Active filters appear as individually removable chips.
+- **`ProductFilterDialog` (`src/components/products/ProductFilterDialog.tsx`)**: Responsive, keyboard-accessible filter sheet with staged price, color, size, and reference controls; Escape and backdrop close it, and Apply sends the selected filters together.
 - **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Coordinates color/size radio selection, stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.
 
 ## Size Recommendation Tool
@@ -26,10 +27,16 @@
 - **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode preorder form (authenticated vs. guest) with Zod validation, duplicate-submit guard, and confirmation receipt.
 - **`FeedbackSection` (`src/components/feedback/FeedbackSection.tsx`)**: Reusable public feedback list + submission form (anonymous or authenticated) with owner/admin edit and delete actions.
 
+## Administration
+
+- **`AdminModal` (`src/features/admin/AdminModal.tsx`)**: Shared responsive dialog with Escape/backdrop handling, focus trapping and restoration, scroll locking, reduced-motion transitions, and submit-time close protection.
+- **`ProductFormModal` (`src/features/admin/ProductFormModal.tsx`)** and **`UserFormModal` (`src/features/admin/UserFormModal.tsx`)**: Shared create/edit forms with schema-backed validation in `AdminDashboard`; user editing leaves the existing password undisclosed and only permits role changes for administrators.
+- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses the neutral `CustomSelect` treatment for order status filtering, user roles, and server-confirmed order status updates.
+
 ## UI Primitives (`src/components/ui/`)
 
 - `Button` (`primary`, `secondary`, `outline-light`, `ghost`, `danger`, loading spinner)
-- `Input`, `Textarea`, `Select`, `FieldWrapper`
+- `Input`, `Textarea`, native `Select`, accessible `CustomSelect` (`brand` and neutral tones), `FieldWrapper`, `ProductFilterDialog`
 - `PriceDisplay` (currency-aware tabular formatting)
 - `Pagination` (numbered accessible page controls)
 - `LoadingState`, `EmptyState`, `ErrorState`, `InlineAlert`, `OrderStatusBadge`

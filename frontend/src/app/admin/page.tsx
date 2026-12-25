@@ -27,7 +27,7 @@ export default async function AdminPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-danger">
             403 Forbidden
           </p>
-          <h1 className="mt-2 font-heading text-2xl font-medium text-navy">
+          <h1 className="mt-2 font-heading text-2xl font-medium text-graphite">
             Administrator access required
           </h1>
           <p className="mt-2 text-sm text-muted">
@@ -48,8 +48,8 @@ export default async function AdminPage() {
   return (
     <div className="container-editorial py-12 sm:py-16">
       <div className="mb-8 border-b border-line pb-6">
-        <p className="text-[11px] uppercase tracking-[0.16em] text-mushroom">Management</p>
-        <h1 className="mt-1.5 font-heading text-3xl font-medium text-navy sm:text-4xl">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-muted">Management</p>
+        <h1 className="mt-1.5 font-heading text-3xl font-medium text-graphite sm:text-4xl">
           Administration
         </h1>
         <p className="mt-1.5 text-sm text-muted">

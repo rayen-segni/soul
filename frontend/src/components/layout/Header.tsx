@@ -44,7 +44,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-cloud/15 bg-navy text-cloud transition-colors duration-300",
+        "sticky top-0 z-40 border-b border-cloud/15 bg-black text-cloud transition-colors duration-300",
       )}
     >
       <div className="container-editorial flex h-[68px] items-center justify-between gap-6">
@@ -94,7 +94,7 @@ export function Header() {
               href="/admin"
               className={cn(
                 "inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] transition-colors focus-visible:outline-cloud",
-                isActive("/admin") ? "text-cloud" : "text-dusty-blue hover:text-cloud",
+                isActive("/admin") ? "text-cloud" : "text-cloud/75 hover:text-cloud",
               )}
             >
               <Shield className="h-3.5 w-3.5" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function Header() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.28, ease: LUXURY_EASE }}
-            className="overflow-hidden border-t border-cloud/15 bg-navy md:hidden"
+            className="overflow-hidden border-t border-cloud/15 bg-black md:hidden"
           >
             <div className="container-editorial flex flex-col divide-y divide-cloud/10 py-2">
               {siteConfig.navigation.map((item) => (
@@ -180,7 +180,7 @@ export function Header() {
               {user?.role === "ADMIN" && (
                 <Link
                   href="/admin"
-                  className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-dusty-blue"
+                  className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-cloud/75"
                 >
                   <Shield className="h-4 w-4" aria-hidden="true" />
                   Administration

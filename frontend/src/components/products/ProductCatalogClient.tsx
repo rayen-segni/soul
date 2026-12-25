@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import { AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { productsApi } from "@/lib/api/client";
 import { formatApiErrorMessage } from "@/lib/api/errors";
 import { ProductCard } from "@/components/products/ProductCard";
+import {
+  ProductFilterDialog,
+  type ProductCatalogFilters,
+} from "@/components/products/ProductFilterDialog";
 import { Button } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/Field";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Input } from "@/components/ui/Field";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import type {
@@ -21,12 +27,54 @@ interface ProductCatalogClientProps {
   initialError?: string | null;
 }
 
+const DEFAULT_FILTERS: ProductCatalogFilters = {
+  search: "",
+  reference: "",
+  color: "",
+  size: "",
+  minPrice: "",
+  maxPrice: "",
+  sortValue: "created_at:desc",
+};
+
 const SORT_OPTIONS = [
   { value: "created_at:desc", label: "Newest" },
   { value: "unit_price:asc", label: "Price: Low to High" },
   { value: "unit_price:desc", label: "Price: High to Low" },
   { value: "name:asc", label: "Name: A–Z" },
 ];
+
+type FilterChip = {
+  key: "search" | "reference" | "color" | "size" | "price";
+  label: string;
+};
+
+function getActiveFilterChips(filters: ProductCatalogFilters): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (filters.search.trim()) {
+    chips.push({ key: "search", label: `Search: ${filters.search.trim()}` });
+  }
+  if (filters.reference.trim()) {
+    chips.push({ key: "reference", label: `Reference: ${filters.reference.trim()}` });
+  }
+  if (filters.color) chips.push({ key: "color", label: `Color: ${filters.color}` });
+  if (filters.size) chips.push({ key: "size", label: `Size: ${filters.size}` });
+  if (filters.minPrice || filters.maxPrice) {
+    chips.push({
+      key: "price",
+      label: `Price: ${filters.minPrice || "0"}–${filters.maxPrice || "Any"}`,
+    });
+  }
+  return chips;
+}
+
+function removeFilter(
+  filters: ProductCatalogFilters,
+  key: FilterChip["key"],
+): ProductCatalogFilters {
+  if (key === "price") return { ...filters, minPrice: "", maxPrice: "" };
+  return { ...filters, [key]: "" };
+}
 
 export function ProductCatalogClient({
   initialData,
@@ -36,31 +84,29 @@ export function ProductCatalogClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [filtersOpen, setFiltersOpen] = useState(false);
-
-  const [search, setSearch] = useState("");
-  const [reference, setReference] = useState("");
-  const [color, setColor] = useState("");
-  const [size, setSize] = useState("");
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sortValue, setSortValue] = useState("created_at:desc");
+  const [appliedFilters, setAppliedFilters] =
+    useState<ProductCatalogFilters>(DEFAULT_FILTERS);
+  const [draftFilters, setDraftFilters] =
+    useState<ProductCatalogFilters>(DEFAULT_FILTERS);
+  const [filterError, setFilterError] = useState<string | null>(null);
   const [page, setPage] = useState(initialData?.page ?? 1);
 
-  const isFirstRender = useRef(true);
-
   const fetchProducts = useCallback(
-    async (targetPage: number) => {
-      const [sortBy, sortOrder] = sortValue.split(":") as [ProductSortField, SortDirection];
+    async (targetPage: number, selectedFilters: ProductCatalogFilters) => {
+      const [sortBy, sortOrder] = selectedFilters.sortValue.split(":") as [
+        ProductSortField,
+        SortDirection,
+      ];
       setLoading(true);
       setError(null);
       try {
         const res = await productsApi.list({
-          search: search.trim() || undefined,
-          reference: reference.trim() || undefined,
-          color: color.trim() || undefined,
-          size: size.trim() || undefined,
-          min_price: minPrice.trim() || undefined,
-          max_price: maxPrice.trim() || undefined,
+          search: selectedFilters.search.trim() || undefined,
+          reference: selectedFilters.reference.trim() || undefined,
+          color: selectedFilters.color || undefined,
+          size: selectedFilters.size || undefined,
+          min_price: selectedFilters.minPrice || undefined,
+          max_price: selectedFilters.maxPrice || undefined,
           sort_by: sortBy,
           sort_order: sortOrder,
           page: targetPage,
@@ -74,69 +120,94 @@ export function ProductCatalogClient({
         setLoading(false);
       }
     },
-    [search, reference, color, size, minPrice, maxPrice, sortValue],
+    [],
   );
 
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
+  const handleDraftChange = (field: keyof ProductCatalogFilters, value: string) => {
+    setDraftFilters((current) => ({ ...current, [field]: value }));
+    setFilterError(null);
+  };
+
+  const applyFilters = (nextFilters: ProductCatalogFilters) => {
+    const minimum = nextFilters.minPrice ? Number(nextFilters.minPrice) : null;
+    const maximum = nextFilters.maxPrice ? Number(nextFilters.maxPrice) : null;
+    if (
+      (minimum !== null && (!Number.isFinite(minimum) || minimum < 0)) ||
+      (maximum !== null && (!Number.isFinite(maximum) || maximum < 0))
+    ) {
+      setFilterError("Enter valid, non-negative prices.");
       return;
     }
-    void fetchProducts(1);
-  }, [sortValue, fetchProducts]);
+    if (minimum !== null && maximum !== null && minimum > maximum) {
+      setFilterError("Minimum price cannot exceed maximum price.");
+      return;
+    }
 
-  const handleApplyFilters = (e: React.FormEvent) => {
-    e.preventDefault();
-    void fetchProducts(1);
+    setAppliedFilters(nextFilters);
+    setDraftFilters(nextFilters);
+    setFilterError(null);
+    setFiltersOpen(false);
+    void fetchProducts(1, nextFilters);
   };
 
-  const handleReset = () => {
-    setSearch("");
-    setReference("");
-    setColor("");
-    setSize("");
-    setMinPrice("");
-    setMaxPrice("");
-    setSortValue("created_at:desc");
-    setPage(1);
-    setLoading(true);
-    setError(null);
-    void productsApi
-      .list({ page: 1, page_size: 12, sort_by: "created_at", sort_order: "desc" })
-      .then((res) => setData(res))
-      .catch((err) => setError(formatApiErrorMessage(err)))
-      .finally(() => setLoading(false));
+  const clearAllFilters = () => {
+    const clearedFilters = { ...DEFAULT_FILTERS, sortValue: appliedFilters.sortValue };
+    setAppliedFilters(clearedFilters);
+    setDraftFilters(clearedFilters);
+    setFilterError(null);
+    setFiltersOpen(false);
+    void fetchProducts(1, clearedFilters);
   };
 
-  const hasActiveFilters = Boolean(
-    search.trim() ||
-      reference.trim() ||
-      color.trim() ||
-      size.trim() ||
-      minPrice.trim() ||
-      maxPrice.trim(),
-  );
+  const handleOpenFilters = () => {
+    setFilterError(null);
+    setFiltersOpen(true);
+  };
+
+  const chips = getActiveFilterChips(appliedFilters);
+  const optionProducts = [...(initialData?.items ?? []), ...(data?.items ?? [])];
+  const colors = Array.from(
+    new Set([
+      ...optionProducts.flatMap((product) => product.available_colors),
+      appliedFilters.color,
+    ]),
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+  const sizes = Array.from(
+    new Set([
+      ...optionProducts.flatMap((product) => product.available_sizes),
+      appliedFilters.size,
+    ]),
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 border-y border-navy/15 py-5">
-        <form onSubmit={handleApplyFilters} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <div className="shop-catalog flex flex-col gap-6">
+      <div className="flex flex-col gap-4 border-y border-line py-5">
+        <form
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            applyFilters(draftFilters);
+          }}
+          className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        >
           <div className="flex-1">
             <Input
               label="Search collection"
               name="search"
               placeholder="Search by name, reference, or description"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={draftFilters.search}
+              onChange={(event) => handleDraftChange("search", event.target.value)}
             />
           </div>
 
           <div className="w-full sm:w-52">
-            <Select
+            <CustomSelect
               label="Sort by"
-              name="sort"
-              value={sortValue}
-              onChange={(e) => setSortValue(e.target.value)}
+              value={draftFilters.sortValue}
+              onValueChange={(value) => handleDraftChange("sortValue", value)}
               options={SORT_OPTIONS}
             />
           </div>
@@ -150,93 +221,60 @@ export function ProductCatalogClient({
               type="button"
               variant="secondary"
               size="md"
-              onClick={() => setFiltersOpen((prev) => !prev)}
+              onClick={handleOpenFilters}
               aria-expanded={filtersOpen}
+              aria-haspopup="dialog"
+              className="rounded-xs"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               Filters
+              {chips.length > 0 && (
+                <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] leading-none text-cloud">
+                  {chips.length}
+                </span>
+              )}
             </Button>
           </div>
         </form>
-
-        {filtersOpen && (
-          <form
-            onSubmit={handleApplyFilters}
-            className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5"
-          >
-            <Input
-              label="Reference"
-              name="reference"
-              placeholder="SOUL-HD-001"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
-            <Input
-              label="Color"
-              name="color"
-              placeholder="Black, Sand..."
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-            <Input
-              label="Size"
-              name="size"
-              placeholder="S, M, L, XL"
-              value={size}
-              onChange={(e) => setSize(e.target.value)}
-            />
-            <Input
-              label="Min price"
-              name="min_price"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-            />
-            <Input
-              label="Max price"
-              name="max_price"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="500"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-            />
-
-            <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-5">
-              <Button type="submit" size="sm" variant="primary">
-                Apply filters
-              </Button>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-muted hover:text-navy cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear all
-                </button>
-              )}
-            </div>
-          </form>
-        )}
       </div>
 
-      <div className="flex items-center justify-between text-xs uppercase tracking-[0.1em] text-muted">
-        <span>
-          {data ? `${data.total} ${data.total === 1 ? "item" : "items"}` : "Collection"}
-        </span>
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={handleReset}
-            className="text-navy underline underline-offset-4 cursor-pointer"
-          >
-            Reset filters
-          </button>
+      <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-4 text-xs uppercase tracking-[0.1em] text-muted">
+          <span>
+            {data ? `${data.total} ${data.total === 1 ? "item" : "items"}` : "Collection"}
+          </span>
+          {loading && <span aria-live="polite">Updating…</span>}
+        </div>
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
+            {chips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => {
+                  const nextFilters = removeFilter(appliedFilters, chip.key);
+                  setAppliedFilters(nextFilters);
+                  setDraftFilters(nextFilters);
+                  void fetchProducts(1, nextFilters);
+                }}
+                aria-label={`Remove ${chip.label} filter`}
+                className="group inline-flex min-h-8 items-center gap-2 rounded-sm border border-line-strong bg-cloud px-2.5 text-xs text-graphite transition-colors hover:border-navy hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25"
+              >
+                {chip.label}
+                <X
+                  className="h-3.5 w-3.5 text-muted transition-colors group-hover:text-navy"
+                  aria-hidden="true"
+                />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="px-1 text-xs font-medium text-navy underline underline-offset-4 hover:text-navy-hover"
+            >
+              Clear all
+            </button>
+          </div>
         )}
       </div>
 
@@ -247,22 +285,26 @@ export function ProductCatalogClient({
           title="Could not load products"
           description={error}
           action={
-            <Button size="sm" variant="secondary" onClick={() => void fetchProducts(page)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void fetchProducts(page, appliedFilters)}
+            >
               Retry
             </Button>
           }
         />
       ) : !data || data.items.length === 0 ? (
         <EmptyState
-          title={hasActiveFilters ? "No matching items" : "Catalog is currently empty"}
+          title={chips.length > 0 ? "No matching items" : "Catalog is currently empty"}
           description={
-            hasActiveFilters
+            chips.length > 0
               ? "Adjust your search terms or filter criteria to browse available pieces."
               : "Active products published to the store catalog will appear here."
           }
           action={
-            hasActiveFilters ? (
-              <Button size="sm" variant="secondary" onClick={handleReset}>
+            chips.length > 0 ? (
+              <Button size="sm" variant="secondary" onClick={clearAllFilters}>
                 Clear filters
               </Button>
             ) : undefined
@@ -270,7 +312,7 @@ export function ProductCatalogClient({
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-8">
             {data.items.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -280,12 +322,33 @@ export function ProductCatalogClient({
             page={data.page}
             totalPages={data.pages}
             onPageChange={(nextPage) => {
-              void fetchProducts(nextPage);
+              void fetchProducts(nextPage, appliedFilters);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
         </>
       )}
+
+      <AnimatePresence>
+        {filtersOpen && (
+          <ProductFilterDialog
+            filters={draftFilters}
+            colors={colors}
+            sizes={sizes}
+            error={filterError}
+            onChange={handleDraftChange}
+            onClose={() => setFiltersOpen(false)}
+            onApply={() => applyFilters(draftFilters)}
+            onClear={() => {
+              setDraftFilters({
+                ...DEFAULT_FILTERS,
+                sortValue: draftFilters.sortValue,
+              });
+              setFilterError(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

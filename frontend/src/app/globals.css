@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Soul Monochrome Design System — Centralized Brand Tokens
+   Urban Concrete Design System — Centralized Brand Tokens
    Change brand palette, typography, radii, or layout widths here.
-   Pearl surfaces and warm neutrals are centralized here for consistent theming.
+   Brand colors and shape tokens are centralized here for consistent theming.
    ========================================================================== */
 
 :root {
   /* Core Brand Palette */
-  --color-navy: #141312;          /* Primary ink: hierarchy, buttons, header, footer */
-  --color-navy-hover: #292725;
-  --color-stone: #e2ded6;         /* Warm neutral page canvas */
-  --color-stone-light: #eeeae2;   /* Subtle alt surface / image backdrop */
-  --color-dusty-blue: #aaa39a;    /* Pearl-gray accent: indicators and highlights */
-  --color-graphite: #33312f;      /* Text: primary copy */
-  --color-mushroom: #948a7f;      /* Warm taupe: metadata, labels, rules */
-  --color-cloud-white: #f5f3ee;   /* Pearl surfaces and elevated content */
+  --color-ink: #000000;
+  --color-ink-hover: #1a1a1a;
+  --color-navy: var(--color-ink); /* Compatibility alias for existing utility classes */
+  --color-navy-hover: var(--color-ink-hover);
+  --color-stone: #d6d2ca;         /* Main page canvas */
+  --color-stone-light: #e7e4dc;   /* Subtle alt surface / image backdrop */
+  --color-graphite: #343638;      /* Text: primary copy */
+  --color-mushroom: #a69d91;      /* Secondary: metadata, labels, rules */
+  --color-cloud-white: #f5f4f0;   /* Product cards, forms, and tables */
 
   /* Semantic Roles */
-  --color-border: rgba(51, 49, 47, 0.14);
-  --color-border-strong: rgba(51, 49, 47, 0.3);
-  --color-text-muted: #5c5853;
+  --color-border: rgba(52, 54, 56, 0.14);
+  --color-border-strong: rgba(52, 54, 56, 0.3);
+  --color-text-muted: #5a5d60;
   --color-status-danger: #7a2e2e;
   --color-status-danger-bg: #f1e6e5;
   --color-status-success: #284239;
@@ -34,9 +35,13 @@
 
   /* Shape & Motion */
   --radius-sharp: 0px;
-  --radius-control: 2px;
+  --radius-small: 6px;
+  --radius-control: 8px;
+  --radius-medium: 10px;
+  --radius-large: 14px;
+  --radius-xlarge: 18px;
   --shadow-none: none;
-  --shadow-subtle: 0 1px 2px rgba(20, 19, 18, 0.06);
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.06);
   --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
   --transition-media: 360ms cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -50,7 +55,6 @@
   --color-navy-hover: var(--color-navy-hover);
   --color-stone: var(--color-stone);
   --color-stone-light: var(--color-stone-light);
-  --color-dusty-blue: var(--color-dusty-blue);
   --color-graphite: var(--color-graphite);
   --color-mushroom: var(--color-mushroom);
   --color-cloud: var(--color-cloud-white);
@@ -69,6 +73,10 @@
 
   --radius-none: var(--radius-sharp);
   --radius-xs: var(--radius-control);
+  --radius-sm: var(--radius-small);
+  --radius-md: var(--radius-medium);
+  --radius-lg: var(--radius-large);
+  --radius-xl: var(--radius-xlarge);
 }
 
 html {
@@ -155,7 +163,7 @@ h6 {
   bottom: 0;
   width: 100%;
   height: 1px;
-  background-color: var(--color-dusty-blue);
+  background-color: var(--color-cloud-white);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);

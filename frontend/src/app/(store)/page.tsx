@@ -51,7 +51,6 @@ export default async function HomePage() {
           className="object-cover object-[58%_50%] sm:object-center"
         />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(12,11,10,0.82)_0%,rgba(12,11,10,0.48)_48%,rgba(12,11,10,0.12)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-navy/55 to-transparent" />
 
         <div className="container-editorial relative z-10 flex min-h-[calc(100svh-68px)] items-end pb-10 pt-28 sm:pb-14 lg:items-center lg:pb-10">
           <div className="max-w-[620px]">

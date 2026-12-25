@@ -46,7 +46,7 @@ export function FieldWrapper({
 }
 
 const baseFieldClass =
-  "w-full rounded-xs border border-line-strong bg-cloud px-3.5 py-2.5 text-sm text-graphite placeholder:text-mushroom transition-colors focus:border-navy focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-light disabled:opacity-70";
+  "w-full rounded-xs border border-line-strong bg-cloud px-3.5 py-2.5 text-sm text-graphite placeholder:text-mushroom transition-colors focus:border-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-navy/20 disabled:cursor-not-allowed disabled:bg-stone-light disabled:opacity-70";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
