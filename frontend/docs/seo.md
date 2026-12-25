@@ -22,4 +22,4 @@
 
 - Fonts (`Space Grotesk`, `Inter`) use `next/font/google` with `display: "swap"` to eliminate layout shift and render blocking.
 - Public catalog and product detail content render via Server Components so search engines receive full HTML immediately without client-side auth blocking.
-- Semantic landmarks (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`), skip-to-content link, visible `:focus-visible` outlines, accessible labels (`aria-invalid`, `aria-describedby`, `role="radiogroup"`), and WCAG-conscious contrast (`Graphite` on `Cloud White`/`Stone`, `Cloud White` on `Deep Navy`).
+- Semantic landmarks (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`), skip-to-content link, visible `:focus-visible` outlines, accessible labels (`aria-invalid`, `aria-describedby`, `role="radiogroup"`), and contrast-conscious text pairing (`Graphite` on pearl/warm stone, pearl on ink-black).

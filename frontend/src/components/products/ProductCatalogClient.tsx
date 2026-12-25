@@ -119,7 +119,7 @@ export function ProductCatalogClient({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:p-5">
+      <div className="flex flex-col gap-4 border-y border-navy/15 py-5">
         <form onSubmit={handleApplyFilters} className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <Input

@@ -27,14 +27,15 @@ export default async function ShopPage() {
 
   return (
     <div className="container-editorial py-12 sm:py-16">
-      <div className="mb-8 border-b border-line pb-6">
-        <p className="text-[11px] uppercase tracking-[0.16em] text-mushroom">Catalog</p>
-        <h1 className="mt-1.5 font-heading text-3xl font-medium text-navy sm:text-4xl">
-          Collection
-        </h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
-          Showing active pieces currently available in the store catalog. Quantities update
-          live on preorder submission.
+      <div className="mb-10 grid items-end gap-5 border-b border-navy/20 pb-7 md:grid-cols-12">
+        <div className="md:col-span-8">
+          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-mushroom">Current collection</p>
+          <h1 className="mt-2 font-heading text-[clamp(2.75rem,7vw,5.25rem)] font-medium leading-none tracking-[-0.055em] text-navy">
+            The Collection
+          </h1>
+        </div>
+        <p className="max-w-md text-sm leading-relaxed text-muted md:col-span-4 md:pb-1">
+          Active garments, clear specifications, and small-batch preorder quantities.
         </p>
       </div>
 

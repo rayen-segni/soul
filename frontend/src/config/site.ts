@@ -1,15 +1,14 @@
 export const siteConfig = {
   name: "Soul",
-  title: "Soul — Contemporary Urban Apparel",
+  title: "Soul — Tunisian Fashion House",
   description:
-    "Contemporary everyday apparel built on understated cuts, neutral tones, and small-batch preorders.",
+    "Tunisian fashion rooted in quiet elegance, comfort, quality, and timeless design. Offered through small-batch preorders.",
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   currencyCode: process.env.NEXT_PUBLIC_CURRENCY_CODE || "TND",
   currencyLabel: process.env.NEXT_PUBLIC_CURRENCY_LABEL || "TND",
   logo: {
-    white: "/logo/soul-logo-white.svg",
-    navy: "/logo/soul-logo-navy.svg",
-    alt: "Soul S logo",
+    mark: "/logo/soul-monogram.jpg",
+    alt: "Soul interlocking monogram",
   },
   contact: {
     email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "",

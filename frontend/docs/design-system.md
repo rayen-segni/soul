@@ -1,4 +1,4 @@
-# Design System — Urban Concrete
+# Design System — Soul Monochrome
 
 All visual tokens are centralized inside [src/app/globals.css](../src/app/globals.css) using CSS custom properties and Tailwind v4 `@theme inline`. No component should hardcode brand hex values.
 
@@ -6,16 +6,17 @@ All visual tokens are centralized inside [src/app/globals.css](../src/app/global
 
 | Role | Token | Hex | Usage |
 |---|---|---|---|
-| Primary | `--color-navy` | `#263746` | Header, footer, primary buttons, headings, active controls |
-| Background | `--color-stone` | `#D6D2CA` | Main page canvas atmosphere |
-| Accent | `--color-dusty-blue` | `#8999A5` | Active indicators, subtle highlights |
-| Text | `--color-graphite` | `#343638` | Primary body copy and borders |
-| Secondary | `--color-mushroom` | `#A69D91` | Metadata labels, references, dividers |
-| Cards | `--color-cloud-white` | `#F5F4F0` | Product cards, forms, tables *(provisional — centralized in `globals.css`)* |
+| Primary ink | `--color-navy` | `#141312` | Header, footer, primary buttons, headings, active controls |
+| Warm stone | `--color-stone` | `#E2DED6` | Main page canvas |
+| Pearl gray | `--color-dusty-blue` | `#AAA39A` | Active indicators and subtle highlights |
+| Text | `--color-graphite` | `#33312F` | Primary body copy and borders |
+| Warm taupe | `--color-mushroom` | `#948A7F` | Metadata labels, references, dividers |
+| Pearl | `--color-cloud-white` | `#F5F3EE` | Product cards, forms, and tables |
 
 Supporting derived tones:
-- `--color-stone-light`: `#E7E4DC` (image frames, table headers, subtle info surfaces)
-- `--color-border`: `rgba(52, 54, 56, 0.14)` (hairline structural borders)
+- `--color-navy-hover`: `#292725` (hover and pressed ink surfaces)
+- `--color-stone-light`: `#EEEAE2` (image frames, table headers, subtle info surfaces)
+- `--color-border`: `rgba(51, 49, 47, 0.14)` (hairline structural borders)
 - `--color-status-danger`: `#7A2E2E` (muted burgundy errors)
 - `--color-status-success`: `#284239` (muted forest slate confirmations)
 - `--color-status-warning`: `#5C4B2C` (muted amber pending order badge)
@@ -25,11 +26,11 @@ Supporting derived tones:
 Loaded via `next/font/google` in `src/app/layout.tsx`:
 - **Headings**: `Space Grotesk` (`--font-space-grotesk`), tight `-0.02em` letter-spacing.
 - **Body**: `Inter` (`--font-inter`), comfortable line height, `tabular-nums` for prices and inventory quantities.
-- **Logo**: White geometric S mark (`public/logo/soul-logo-white.svg`). Drop in the official brand logo SVG at the same path to replace globally.
+- **Logo**: Supplied pearl interlocking monogram (`public/logo/soul-monogram.jpg`), displayed in the header, footer, and browser icon. Its black field is cropped and screen-blended against the dark brand surfaces.
 
 ## Photography & Media Assets
 
-Because the backend `products` table does not yet store image URLs, local media mapping is centralized in `src/config/media.ts` pointing to cohesive Urban Concrete SVG plates in `public/images/` (`hero-editorial.svg`, `brand-editorial.svg`, `product-jacket.svg`, `product-hoodie.svg`, `product-denim.svg`, `product-tee.svg`).
+Local media mapping is centralized in `src/config/media.ts`. The homepage hero uses `public/images/hero-atmospheric.png`, an atmospheric monochrome artwork used only on the homepage. Product media continues to support backend `image_url` values and otherwise falls back to the clothing plates in `public/images/`.
 
 > **Note:** During frontend creation, the automated image-generation service returned HTTP 500, so art-directed architectural SVG garment plates were created in `public/images/`. Replace these files with campaign/studio photographs and update `src/config/media.ts` (or wire backend image URLs) when assets are ready.
 
@@ -42,6 +43,6 @@ Because the backend `products` table does not yet store image URLs, local media 
 
 ## How to Retheme the Site
 
-1. Edit `:root` hex values in `src/app/globals.css`.
+1. Edit the monochrome and warm-neutral `:root` values in `src/app/globals.css`.
 2. Swap font imports in `src/app/layout.tsx` if changing typography.
-3. Replace `public/logo/soul-logo-white.svg` and `public/logo/soul-logo-navy.svg` with final brand marks.
+3. Replace `public/logo/soul-monogram.jpg` and update `logo.mark` in `src/config/site.ts` to change the brand mark throughout the site.

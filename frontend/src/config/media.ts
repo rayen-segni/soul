@@ -9,12 +9,12 @@ import type { ProductResponse } from "@/types/api";
  */
 export const EDITORIAL_MEDIA = {
   hero: {
-    src: "/images/hero-editorial.svg",
-    alt: "Structured deep navy urban jacket against warm raw concrete architecture",
+    src: "/images/hero-atmospheric.png",
+    alt: "Monochromatic atmospheric silhouette with smoke and light, the Soul artistic identity",
   },
   brand: {
     src: "/images/brand-editorial.svg",
-    alt: "Urban Concrete palette study featuring deep navy, stone, dusty blue, and mushroom",
+    alt: "Soul material study in black, pearl, warm stone, and taupe",
   },
 } as const;
 

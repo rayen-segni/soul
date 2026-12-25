@@ -12,7 +12,7 @@ export function ProductCard({ product }: { product: ProductResponse }) {
   return (
     <Link
       href={`/products/${product.id}`}
-      className="group flex h-full flex-col border border-line bg-cloud transition-colors duration-200 hover:border-navy/40"
+      className="group flex h-full flex-col bg-cloud"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-stone-light">
         <Image
@@ -21,7 +21,7 @@ export function ProductCard({ product }: { product: ProductResponse }) {
           fill
           unoptimized
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+          className="object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
         />
         {isOutOfStock && (
           <span className="absolute left-3 top-3 border border-line-strong bg-cloud px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.1em] text-graphite">
@@ -30,7 +30,7 @@ export function ProductCard({ product }: { product: ProductResponse }) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+      <div className="flex flex-1 flex-col justify-between gap-4 pt-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.1em] text-mushroom">
             {product.reference}

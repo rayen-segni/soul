@@ -9,7 +9,7 @@ The Soul frontend is a **Next.js App Router** application built with **TypeScrip
 ```text
 frontend/
 ├── public/
-│   ├── images/          # Editorial and studio SVG plates (replaceable with real photography)
+│   ├── images/          # Homepage atmospheric artwork and replaceable product/editorial imagery
 │   └── logo/            # White and navy S mark SVGs
 ├── src/
 │   ├── app/
@@ -19,7 +19,7 @@ frontend/
 │   │   ├── admin/       # Server-protected ADMIN dashboard
 │   │   ├── preorder/    # Authenticated and guest preorder flow
 │   │   ├── api/         # Same-origin BFF Route Handlers (/api/session/*, /api/proxy/*)
-│   │   ├── globals.css  # Centralized Urban Concrete design tokens
+│   │   ├── globals.css  # Centralized Soul monochrome design tokens
 │   │   ├── layout.tsx   # Root layout, Google Fonts, AuthProvider
 │   │   ├── sitemap.ts   # Dynamic XML sitemap
 │   │   └── robots.ts    # Crawler directives

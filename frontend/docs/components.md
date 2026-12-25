@@ -2,12 +2,12 @@
 
 ## Layout & Navigation
 
-- **`Header` (`src/components/layout/Header.tsx`)**: Sticky Deep Navy navigation bar with white S logo mark, primary links, conditional `Admin` link (`role === "ADMIN"`), auth actions, and accessible mobile menu drawer (Escape closes).
-- **`Footer` (`src/components/layout/Footer.tsx`)**: Grounded Deep Navy footer with brand summary, links, preorder policy note, and env-configured contact channels.
+- **`Header` (`src/components/layout/Header.tsx`)**: Sticky navigation bar with the supplied pearl Soul monogram, primary links, conditional administration link (`role === "ADMIN"`), auth actions, and an accessible mobile menu. The homepage header is subtly translucent at the top and becomes solid ink-black after scrolling.
+- **`Footer` (`src/components/layout/Footer.tsx`)**: Grounded ink-black footer with the Soul monogram, brand summary, links, preorder policy note, and env-configured contact channels.
 
 ## Product Components
 
-- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Displays studio plate image, reference code, name, tabular price, color swatches (mapped via `getColorSwatchHex`), and unavailable indicator when `quantity <= 0`.
+- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Displays editorial product photography or a catalog plate, reference code, name, tabular price, color swatches (mapped via `getColorSwatchHex`), and unavailable indicator when `quantity <= 0`.
 - **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 viewer with keyboard-accessible thumbnail strip.
 - **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`.
 - **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Coordinates color/size radio selection, stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.

@@ -5,8 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Shield, User, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/features/auth/AuthContext";
+import { LUXURY_EASE } from "@/components/ui/MotionPrimitives";
 import { cn } from "@/lib/utils/format";
 
 export function Header() {
@@ -14,6 +16,14 @@ export function Header() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const updateHeader = () => setScrolled(window.scrollY > 24);
+    updateHeader();
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    return () => window.removeEventListener("scroll", updateHeader);
+  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -40,42 +50,53 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-cloud/15 bg-navy text-cloud">
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b text-cloud transition-[background-color,border-color] duration-300",
+        pathname === "/" && !scrolled
+          ? "border-cloud/10 bg-navy/80 backdrop-blur-[2px]"
+          : "border-cloud/15 bg-navy",
+      )}
+    >
       <div className="container-editorial flex h-[68px] items-center justify-between gap-6">
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 text-cloud focus-visible:outline-cloud"
           aria-label="Soul home"
         >
-          <Image
-            src={siteConfig.logo.white}
-            alt={siteConfig.logo.alt}
-            width={26}
-            height={26}
-            unoptimized
-            priority
-            className="h-6 w-6 shrink-0"
-          />
-          <span className="font-heading text-sm font-semibold uppercase tracking-[0.22em]">
+          <span className="relative h-10 w-10 shrink-0 overflow-hidden" aria-hidden="true">
+            <Image
+              src={siteConfig.logo.mark}
+              alt=""
+              fill
+              unoptimized
+              priority
+              sizes="40px"
+              className="scale-[2.2] object-cover mix-blend-screen"
+            />
+          </span>
+          <span className="font-serif text-sm font-medium uppercase tracking-[0.22em]">
             {siteConfig.name}
           </span>
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
-          {siteConfig.navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "text-xs uppercase tracking-[0.12em] transition-colors focus-visible:outline-cloud",
-                isActive(item.href)
-                  ? "text-cloud underline underline-offset-8 decoration-dusty-blue"
-                  : "text-cloud/75 hover:text-cloud",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {siteConfig.navigation.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "nav-link-underline text-xs uppercase tracking-[0.12em] transition-colors duration-200 focus-visible:outline-cloud",
+                  active ? "text-cloud" : "text-cloud/75 hover:text-cloud",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-5 md:flex">
@@ -88,7 +109,7 @@ export function Header() {
               )}
             >
               <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-              Admin
+              Administration
             </Link>
           )}
 
@@ -141,72 +162,79 @@ export function Header() {
         </button>
       </div>
 
-      {mobileOpen && (
-        <nav
-          id="mobile-navigation"
-          aria-label="Mobile navigation"
-          className="border-t border-cloud/15 bg-navy md:hidden"
-        >
-          <div className="container-editorial flex flex-col divide-y divide-cloud/10 py-2">
-            {siteConfig.navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "py-3.5 text-sm uppercase tracking-[0.12em] transition-colors",
-                  isActive(item.href) ? "text-cloud font-medium" : "text-cloud/75",
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.nav
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.28, ease: LUXURY_EASE }}
+            className="overflow-hidden border-t border-cloud/15 bg-navy md:hidden"
+          >
+            <div className="container-editorial flex flex-col divide-y divide-cloud/10 py-2">
+              {siteConfig.navigation.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={cn(
+                    "py-3.5 text-sm uppercase tracking-[0.12em] transition-colors",
+                    isActive(item.href) ? "text-cloud font-medium" : "text-cloud/75",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              ))}
 
-            {user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-dusty-blue"
-              >
-                <Shield className="h-4 w-4" aria-hidden="true" />
-                Admin
-              </Link>
-            )}
+              {user?.role === "ADMIN" && (
+                <Link
+                  href="/admin"
+                  className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-dusty-blue"
+                >
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  Administration
+                </Link>
+              )}
 
-            {user ? (
-              <>
-                <Link
-                  href="/account"
-                  className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-cloud/90"
-                >
-                  <User className="h-4 w-4" aria-hidden="true" />
-                  Account ({user.first_name})
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  className="py-3.5 text-left text-sm uppercase tracking-[0.12em] text-cloud/65 cursor-pointer"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <div className="flex gap-3 py-4">
-                <Link
-                  href="/login"
-                  className="flex-1 border border-cloud/40 py-2.5 text-center text-xs uppercase tracking-[0.12em] text-cloud"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/register"
-                  className="flex-1 bg-cloud py-2.5 text-center text-xs font-medium uppercase tracking-[0.12em] text-navy"
-                >
-                  Register
-                </Link>
-              </div>
-            )}
-          </div>
-        </nav>
-      )}
+              {user ? (
+                <>
+                  <Link
+                    href="/account"
+                    className="flex items-center gap-2 py-3.5 text-sm uppercase tracking-[0.12em] text-cloud/90"
+                  >
+                    <User className="h-4 w-4" aria-hidden="true" />
+                    Account ({user.first_name})
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="py-3.5 text-left text-sm uppercase tracking-[0.12em] text-cloud/65 cursor-pointer"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <div className="flex gap-3 py-4">
+                  <Link
+                    href="/login"
+                    className="flex-1 border border-cloud/40 py-2.5 text-center text-xs uppercase tracking-[0.12em] text-cloud transition-colors hover:border-cloud hover:bg-cloud/10"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="flex-1 bg-cloud py-2.5 text-center text-xs font-medium uppercase tracking-[0.12em] text-navy transition-opacity hover:opacity-90"
+                  >
+                    Register
+                  </Link>
+                </div>
+              )}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

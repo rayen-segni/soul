@@ -5,6 +5,7 @@ import { getServerCurrentUser } from "@/lib/auth/session";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { MotionProvider } from "@/components/ui/MotionPrimitives";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -40,6 +41,10 @@ export const metadata: Metadata = {
     title: siteConfig.title,
     description: siteConfig.description,
   },
+  icons: {
+    icon: siteConfig.logo.mark,
+    apple: siteConfig.logo.mark,
+  },
   alternates: {
     canonical: "/",
   },
@@ -55,19 +60,21 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable}`}>
       <body className="flex min-h-screen flex-col bg-stone text-graphite font-sans">
-        <AuthProvider initialUser={initialUser}>
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-navy focus:px-4 focus:py-2 focus:text-xs focus:uppercase focus:tracking-widest focus:text-cloud"
-          >
-            Skip to main content
-          </a>
-          <Header />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <Footer />
-        </AuthProvider>
+        <MotionProvider>
+          <AuthProvider initialUser={initialUser}>
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-navy focus:px-4 focus:py-2 focus:text-xs focus:uppercase focus:tracking-widest focus:text-cloud"
+            >
+              Skip to main content
+            </a>
+            <Header />
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
+            <Footer />
+          </AuthProvider>
+        </MotionProvider>
       </body>
     </html>
   );

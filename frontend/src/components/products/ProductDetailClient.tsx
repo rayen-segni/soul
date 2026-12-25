@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus } from "lucide-react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { getProductGallery } from "@/config/media";
 import { ProductGallery } from "@/components/products/ProductGallery";
 import { SizeRecommendationTool } from "@/components/products/SizeRecommendationTool";
 import { Button } from "@/components/ui/Button";
+import { LUXURY_EASE } from "@/components/ui/MotionPrimitives";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
 import { InlineAlert } from "@/components/ui/States";
 import { cn, getColorSwatchHex } from "@/lib/utils/format";
@@ -71,8 +73,13 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
         <ProductGallery images={gallery} />
       </div>
 
-      <div className="flex flex-col gap-6 lg:col-span-5">
-        <div className="border border-line bg-cloud p-6 sm:p-8">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, delay: 0.1, ease: LUXURY_EASE }}
+        className="flex flex-col gap-6 lg:col-span-5"
+      >
+        <div className="border-t border-navy/20 pt-5 sm:pt-6">
           <div className="flex items-start justify-between gap-4">
             <p className="text-[11px] uppercase tracking-[0.14em] text-mushroom">
               {product.reference}
@@ -107,7 +114,18 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
             <div className="mt-6">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.1em]">
                 <span className="font-medium text-graphite">Color</span>
-                <span className="text-muted">{selectedColor}</span>
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={selectedColor}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                    className="text-muted"
+                  >
+                    {selectedColor}
+                  </motion.span>
+                </AnimatePresence>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Color">
                 {product.available_colors.map((color) => {
@@ -124,20 +142,28 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                         setValidationError(null);
                       }}
                       className={cn(
-                        "inline-flex items-center gap-2 border px-3.5 py-2 text-xs transition-colors cursor-pointer",
+                        "relative inline-flex items-center gap-2 border px-3.5 py-2 text-xs transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
                         active
-                          ? "border-navy bg-navy text-cloud"
+                          ? "border-navy text-cloud"
                           : "border-line-strong bg-cloud text-graphite hover:border-navy",
                       )}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="active-color-indicator"
+                          transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                          className="absolute inset-0 bg-navy"
+                          aria-hidden="true"
+                        />
+                      )}
                       {hex && (
                         <span
                           aria-hidden="true"
                           style={{ backgroundColor: hex }}
-                          className="h-3 w-3 border border-cloud/40"
+                          className="relative z-10 h-3 w-3 border border-cloud/40 transition-transform duration-200"
                         />
                       )}
-                      {color}
+                      <span className="relative z-10">{color}</span>
                     </button>
                   );
                 })}
@@ -150,7 +176,18 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
             <div className="mt-6">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.1em]">
                 <span className="font-medium text-graphite">Size</span>
-                <span className="text-muted">{selectedSize}</span>
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={selectedSize}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.2, ease: LUXURY_EASE }}
+                    className="text-muted"
+                  >
+                    {selectedSize}
+                  </motion.span>
+                </AnimatePresence>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Size">
                 {product.available_sizes.map((size) => {
@@ -166,13 +203,21 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                         setValidationError(null);
                       }}
                       className={cn(
-                        "min-w-12 border px-3.5 py-2 text-xs font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer",
+                        "relative min-w-12 border px-3.5 py-2 text-xs font-medium uppercase tracking-[0.06em] transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
                         active
-                          ? "border-navy bg-navy text-cloud"
+                          ? "border-navy text-cloud"
                           : "border-line-strong bg-cloud text-graphite hover:border-navy",
                       )}
                     >
-                      {size}
+                      {active && (
+                        <motion.span
+                          layoutId="active-size-indicator"
+                          transition={{ duration: 0.28, ease: LUXURY_EASE }}
+                          className="absolute inset-0 bg-navy"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{size}</span>
                     </button>
                   );
                 })}
@@ -242,7 +287,17 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
               disabled={!isAvailable}
               onClick={handlePreorder}
             >
-              {isAvailable ? "Proceed to Preorder" : "Currently Unavailable"}
+              {isAvailable ? (
+                <>
+                  <span>Proceed to Preorder</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </>
+              ) : (
+                "Currently Unavailable"
+              )}
             </Button>
           </div>
 
@@ -251,7 +306,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
             is calculated on the server upon submission.
           </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

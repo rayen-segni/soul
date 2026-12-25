@@ -13,21 +13,23 @@ export function Footer() {
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <Image
-                src={siteConfig.logo.white}
-                alt={siteConfig.logo.alt}
-                width={26}
-                height={26}
-                unoptimized
-                className="h-6 w-6 shrink-0"
-              />
-              <span className="font-heading text-sm font-semibold uppercase tracking-[0.22em]">
+              <span className="relative h-10 w-10 shrink-0 overflow-hidden" aria-hidden="true">
+                <Image
+                  src={siteConfig.logo.mark}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="40px"
+                  className="scale-[2.2] object-cover mix-blend-screen"
+                />
+              </span>
+              <span className="font-serif text-sm font-medium uppercase tracking-[0.22em]">
                 {siteConfig.name}
               </span>
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-cloud/70">
-              Contemporary urban clothing released in small-batch preorders. Focused on clean
-              cuts, neutral palettes, and everyday practicality.
+              A Tunisian fashion house guided by quiet elegance, comfort, quality, and
+              distinctive, timeless design. Offered through small-batch preorders.
             </p>
           </div>
 
@@ -89,7 +91,7 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-cloud/15 pt-6 text-xs text-cloud/55 sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; {new Date().getFullYear()} {siteConfig.name}. All rights reserved.</span>
-          <span>Urban Concrete Collection</span>
+          <span>Tunisian Quiet Luxury</span>
         </div>
       </div>
     </footer>
