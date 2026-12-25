@@ -8,11 +8,13 @@ from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.db.connection import create_db_pool
+from app.utils.picture_storage import PICTURES_URL_PREFIX
 
 TAGS_METADATA = [
     {
@@ -83,8 +85,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
 
+    resolved_settings.pictures_dir.mkdir(parents=True, exist_ok=True)
+    application.state.settings = resolved_settings
+    application.state.pictures_dir = resolved_settings.pictures_dir
+
     register_exception_handlers(application)
     application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
+    application.mount(
+        PICTURES_URL_PREFIX,
+        StaticFiles(directory=str(resolved_settings.pictures_dir)),
+        name="pcitures",
+    )
 
     @application.get(
         "/health",

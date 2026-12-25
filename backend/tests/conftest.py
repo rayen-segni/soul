@@ -25,7 +25,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.common import UserRole
 
 
-def _build_test_settings() -> Settings:
+def _build_test_settings(pictures_dir: Path) -> Settings:
     base = get_settings()
     test_db_url = base.test_database_url
     if not test_db_url:
@@ -49,12 +49,14 @@ def _build_test_settings() -> Settings:
         jwt_algorithm=base.jwt_algorithm,
         access_token_expire_minutes=base.access_token_expire_minutes,
         cors_origins=base.cors_origins,
+        pictures_dir=pictures_dir,
+        max_picture_size_bytes=base.max_picture_size_bytes,
     )
 
 
 @pytest.fixture(scope="session")
-def test_settings() -> Settings:
-    return _build_test_settings()
+def test_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    return _build_test_settings(tmp_path_factory.mktemp("pcitures"))
 
 
 @pytest.fixture(scope="session", autouse=True)

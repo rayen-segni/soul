@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from fastapi import UploadFile
 from psycopg import AsyncConnection
 
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
@@ -19,6 +21,7 @@ from app.schemas.product import (
     ProductUpdateRequest,
     SortDirection,
 )
+from app.utils.picture_storage import delete_product_picture_file, save_product_picture
 
 
 class ProductService:
@@ -40,6 +43,7 @@ class ProductService:
                 available_colors=payload.available_colors,
                 available_sizes=payload.available_sizes,
                 description=payload.description,
+                image_url=payload.image_url,
                 is_active=payload.is_active,
             )
         return ProductResponse.model_validate(product)
@@ -110,6 +114,8 @@ class ProductService:
         conn: AsyncConnection[dict[str, Any]],
         product_id: UUID,
         payload: ProductUpdateRequest,
+        *,
+        pictures_dir: Path | None = None,
     ) -> ProductResponse:
         fields = payload.model_dump(exclude_unset=True)
         non_null_required = {
@@ -127,16 +133,100 @@ class ProductService:
             if not (k in non_null_required and v is None)
         }
 
+        previous_image_url: str | None = None
         async with conn.transaction():
+            if "image_url" in clean_fields and pictures_dir is not None:
+                existing = await self.product_repo.get_by_id(conn, product_id, active_only=False)
+                if existing is None:
+                    raise NotFoundError("Product not found")
+                previous_image_url = existing.get("image_url")
             updated = await self.product_repo.update(conn, product_id, clean_fields)
             if updated is None:
                 raise NotFoundError("Product not found")
+
+        if (
+            pictures_dir is not None
+            and "image_url" in clean_fields
+            and previous_image_url
+            and previous_image_url != updated.get("image_url")
+        ):
+            delete_product_picture_file(previous_image_url, pictures_dir)
+
+        return ProductResponse.model_validate(updated)
+
+    async def upload_product_picture(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_id: UUID,
+        upload: UploadFile,
+        *,
+        pictures_dir: Path,
+        max_size_bytes: int,
+    ) -> ProductResponse:
+        existing = await self.product_repo.get_by_id(conn, product_id, active_only=False)
+        if existing is None:
+            raise NotFoundError("Product not found")
+
+        new_image_url = await save_product_picture(upload, pictures_dir, max_size_bytes)
+        previous_image_url: str | None = None
+
+        try:
+            async with conn.transaction():
+                current = await self.product_repo.get_by_id(conn, product_id, active_only=False)
+                if current is None:
+                    raise NotFoundError("Product not found")
+                previous_image_url = current.get("image_url")
+                updated = await self.product_repo.update(
+                    conn, product_id, {"image_url": new_image_url}
+                )
+                if updated is None:
+                    raise NotFoundError("Product not found")
+        except Exception:
+            delete_product_picture_file(new_image_url, pictures_dir)
+            raise
+
+        if previous_image_url and previous_image_url != new_image_url:
+            delete_product_picture_file(previous_image_url, pictures_dir)
+
+        return ProductResponse.model_validate(updated)
+
+    async def delete_product_picture(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_id: UUID,
+        *,
+        pictures_dir: Path,
+    ) -> ProductResponse:
+        async with conn.transaction():
+            existing = await self.product_repo.get_by_id(conn, product_id, active_only=False)
+            if existing is None:
+                raise NotFoundError("Product not found")
+            previous_image_url = existing.get("image_url")
+            updated = await self.product_repo.update(conn, product_id, {"image_url": None})
+            if updated is None:
+                raise NotFoundError("Product not found")
+
+        if previous_image_url:
+            delete_product_picture_file(previous_image_url, pictures_dir)
+
         return ProductResponse.model_validate(updated)
 
     async def delete_product(
-        self, conn: AsyncConnection[dict[str, Any]], product_id: UUID
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_id: UUID,
+        *,
+        pictures_dir: Path | None = None,
     ) -> None:
+        previous_image_url: str | None = None
         async with conn.transaction():
+            if pictures_dir is not None:
+                existing = await self.product_repo.get_by_id(conn, product_id, active_only=False)
+                if existing is not None:
+                    previous_image_url = existing.get("image_url")
             deleted = await self.product_repo.delete(conn, product_id)
             if not deleted:
                 raise NotFoundError("Product not found")
+
+        if pictures_dir is not None and previous_image_url:
+            delete_product_picture_file(previous_image_url, pictures_dir)

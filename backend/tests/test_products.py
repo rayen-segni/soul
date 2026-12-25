@@ -140,3 +140,154 @@ async def test_invalid_product_data_rejected(
         },
     )
     assert resp.status_code == 422
+
+    bad_url_resp = await client.post(
+        "/api/v1/products",
+        headers=admin_headers,
+        json={
+            "reference": "SOUL-BAD-URL",
+            "name": "Bad Image URL",
+            "unit_price": "50.00",
+            "quantity": 5,
+            "available_colors": ["Black"],
+            "available_sizes": ["M"],
+            "image_url": "/pcitures/../secret.jpg",
+        },
+    )
+    assert bad_url_resp.status_code == 422
+
+
+_MINIMAL_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+    b"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+_MINIMAL_JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+
+
+async def test_admin_upload_replace_and_delete_product_picture(
+    client: httpx.AsyncClient,
+    admin_headers: dict[str, str],
+    sample_product: dict[str, Any],
+    test_settings: Any,
+) -> None:
+    product_id = sample_product["id"]
+    pictures_dir = test_settings.pictures_dir
+
+    # Upload PNG
+    upload_resp = await client.post(
+        f"/api/v1/products/{product_id}/picture",
+        headers=admin_headers,
+        files={"file": ("hoodie.png", _MINIMAL_PNG, "image/png")},
+    )
+    assert upload_resp.status_code == 200
+    first_url = upload_resp.json()["image_url"]
+    assert first_url.startswith("/pcitures/") and first_url.endswith(".png")
+    first_file = pictures_dir / first_url.removeprefix("/pcitures/")
+    assert first_file.is_file()
+
+    # Served via static /pcitures mount
+    static_resp = await client.get(first_url)
+    assert static_resp.status_code == 200
+    assert static_resp.content == _MINIMAL_PNG
+
+    # Replace with JPEG and verify previous file is removed
+    replace_resp = await client.post(
+        f"/api/v1/products/{product_id}/picture",
+        headers=admin_headers,
+        files={"file": ("hoodie.jpg", _MINIMAL_JPEG, "image/jpeg")},
+    )
+    assert replace_resp.status_code == 200
+    second_url = replace_resp.json()["image_url"]
+    assert second_url.startswith("/pcitures/") and second_url.endswith(".jpg")
+    second_file = pictures_dir / second_url.removeprefix("/pcitures/")
+    assert second_file.is_file()
+    assert not first_file.exists()
+
+    # Remove picture explicitly
+    remove_resp = await client.delete(
+        f"/api/v1/products/{product_id}/picture",
+        headers=admin_headers,
+    )
+    assert remove_resp.status_code == 200
+    assert remove_resp.json()["image_url"] is None
+    assert not second_file.exists()
+
+    # Re-upload then delete product to confirm cleanup on product deletion
+    reupload_resp = await client.post(
+        f"/api/v1/products/{product_id}/picture",
+        headers=admin_headers,
+        files={"file": ("hoodie2.png", _MINIMAL_PNG, "image/png")},
+    )
+    assert reupload_resp.status_code == 200
+    third_file = pictures_dir / reupload_resp.json()["image_url"].removeprefix("/pcitures/")
+    assert third_file.is_file()
+
+    del_resp = await client.delete(f"/api/v1/products/{product_id}", headers=admin_headers)
+    assert del_resp.status_code == 204
+    assert not third_file.exists()
+
+
+async def test_product_picture_rbac_and_validation(
+    client: httpx.AsyncClient,
+    admin_headers: dict[str, str],
+    user_headers: dict[str, str],
+    sample_product: dict[str, Any],
+    test_settings: Any,
+) -> None:
+    product_id = sample_product["id"]
+
+    # RBAC checks
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            files={"file": ("a.png", _MINIMAL_PNG, "image/png")},
+        )
+    ).status_code == 401
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            headers=user_headers,
+            files={"file": ("a.png", _MINIMAL_PNG, "image/png")},
+        )
+    ).status_code == 403
+    assert (
+        await client.delete(f"/api/v1/products/{product_id}/picture", headers=user_headers)
+    ).status_code == 403
+
+    # Unsupported content type
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            headers=admin_headers,
+            files={"file": ("bad.svg", b"<svg></svg>", "image/svg+xml")},
+        )
+    ).status_code == 400
+
+    # Spoofed magic bytes
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            headers=admin_headers,
+            files={"file": ("fake.png", b"not actually a png", "image/png")},
+        )
+    ).status_code == 400
+
+    # Empty file
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            headers=admin_headers,
+            files={"file": ("empty.png", b"", "image/png")},
+        )
+    ).status_code == 400
+
+    # Oversized file
+    too_big = b"\x89PNG\r\n\x1a\n" + (b"\x00" * (test_settings.max_picture_size_bytes + 1))
+    assert (
+        await client.post(
+            f"/api/v1/products/{product_id}/picture",
+            headers=admin_headers,
+            files={"file": ("big.png", too_big, "image/png")},
+        )
+    ).status_code == 413

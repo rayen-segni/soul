@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.utils.picture_storage import is_valid_image_url
 from app.utils.validators import normalize_string_list, validate_non_empty_text
 
 
@@ -27,6 +28,11 @@ class ProductCreateRequest(BaseModel):
         default=None,
         max_length=5000,
         examples=["480gsm combed organic cotton oversized hoodie."],
+    )
+    image_url: str | None = Field(
+        default=None,
+        max_length=512,
+        examples=["/pcitures/0123456789abcdef0123456789abcdef.jpg"],
     )
     is_active: bool = Field(default=True)
 
@@ -58,6 +64,20 @@ class ProductCreateRequest(BaseModel):
         stripped = value.strip()
         return stripped or None
 
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if not is_valid_image_url(stripped):
+            raise ValueError(
+                "image_url must be a valid /pcitures/<filename> path or http(s) URL."
+            )
+        return stripped
+
 
 class ProductUpdateRequest(BaseModel):
     """Admin-only partial product update payload."""
@@ -71,6 +91,7 @@ class ProductUpdateRequest(BaseModel):
     available_colors: list[str] | None = Field(default=None, min_length=1)
     available_sizes: list[str] | None = Field(default=None, min_length=1)
     description: str | None = Field(default=None, max_length=5000)
+    image_url: str | None = Field(default=None, max_length=512)
     is_active: bool | None = Field(default=None)
 
     @field_validator("reference")
@@ -93,6 +114,20 @@ class ProductUpdateRequest(BaseModel):
     def check_sizes(cls, value: list[str] | None) -> list[str] | None:
         return normalize_string_list(value, "available_sizes") if value is not None else None
 
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if not is_valid_image_url(stripped):
+            raise ValueError(
+                "image_url must be a valid /pcitures/<filename> path or http(s) URL."
+            )
+        return stripped
+
 
 class ProductResponse(BaseModel):
     """Product serialization model."""
@@ -107,6 +142,7 @@ class ProductResponse(BaseModel):
     available_colors: list[str]
     available_sizes: list[str]
     description: str | None
+    image_url: str | None = None
     is_active: bool
     created_at: datetime
     updated_at: datetime

@@ -14,7 +14,7 @@ from app.core.exceptions import ConflictError
 
 PRODUCT_COLUMNS = (
     "id, reference, name, unit_price, quantity, available_colors, "
-    "available_sizes, description, is_active, created_at, updated_at"
+    "available_sizes, description, image_url, is_active, created_at, updated_at"
 )
 
 ALLOWED_UPDATE_COLUMNS = {
@@ -25,6 +25,7 @@ ALLOWED_UPDATE_COLUMNS = {
     "available_colors",
     "available_sizes",
     "description",
+    "image_url",
     "is_active",
 }
 
@@ -81,14 +82,15 @@ class ProductRepository:
         available_colors: list[str],
         available_sizes: list[str],
         description: str | None,
+        image_url: str | None = None,
         is_active: bool = True,
     ) -> dict[str, Any]:
         query = f"""
             INSERT INTO products (
                 reference, name, unit_price, quantity, available_colors,
-                available_sizes, description, is_active
+                available_sizes, description, image_url, is_active
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {PRODUCT_COLUMNS};
         """
         try:
@@ -103,6 +105,7 @@ class ProductRepository:
                         Jsonb(available_colors),
                         Jsonb(available_sizes),
                         description,
+                        image_url,
                         is_active,
                     ),
                 )

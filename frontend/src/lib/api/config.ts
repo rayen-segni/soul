@@ -6,6 +6,10 @@ export function getBackendApiBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+export function getBackendOrigin(): string {
+  return new URL(getBackendApiBaseUrl()).origin;
+}
+
 export function buildQueryString(
   params?: Record<string, string | number | boolean | null | undefined>,
 ): string {

@@ -49,12 +49,21 @@ async function handleProxy(
   }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.method !== "DELETE";
-  let body: string | undefined;
+  let body: BodyInit | undefined;
   if (hasBody) {
-    const rawText = await request.text();
-    if (rawText) {
-      headers["Content-Type"] = "application/json";
-      body = rawText;
+    const incomingContentType = request.headers.get("content-type") ?? "";
+    if (incomingContentType.toLowerCase().startsWith("multipart/form-data")) {
+      const buffer = await request.arrayBuffer();
+      if (buffer.byteLength > 0) {
+        headers["Content-Type"] = incomingContentType;
+        body = buffer;
+      }
+    } else {
+      const rawText = await request.text();
+      if (rawText) {
+        headers["Content-Type"] = "application/json";
+        body = rawText;
+      }
     }
   }
 

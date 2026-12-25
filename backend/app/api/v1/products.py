@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from psycopg import AsyncConnection
 
 from app.core.dependencies import get_optional_current_user, require_admin
@@ -134,10 +134,75 @@ async def get_product(
 async def update_product(
     product_id: UUID,
     payload: ProductUpdateRequest,
+    request: Request,
     _admin: dict[str, Any] = Depends(require_admin),
     conn: AsyncConnection[dict[str, Any]] = Depends(get_db_connection),
 ) -> ProductResponse:
-    return await _product_service.update_product(conn, product_id, payload)
+    return await _product_service.update_product(
+        conn,
+        product_id,
+        payload,
+        pictures_dir=request.app.state.pictures_dir,
+    )
+
+
+@router.post(
+    "/{product_id}/picture",
+    response_model=ProductResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Upload or replace a product picture (Admin only)",
+    description=(
+        "Uploads an image file (JPEG, PNG, WEBP, or GIF) for the product, stores it in "
+        "the backend `pcitures` folder, and updates the product's `image_url`."
+    ),
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid or empty image file"},
+        401: {"model": ErrorResponse, "description": "Unauthenticated"},
+        403: {"model": ErrorResponse, "description": "Admin role required"},
+        404: {"model": ErrorResponse, "description": "Product not found"},
+        413: {"model": ErrorResponse, "description": "Image exceeds maximum allowed size"},
+    },
+)
+async def upload_product_picture(
+    product_id: UUID,
+    request: Request,
+    file: UploadFile = File(..., description="Image file (JPEG, PNG, WEBP, or GIF)"),
+    _admin: dict[str, Any] = Depends(require_admin),
+    conn: AsyncConnection[dict[str, Any]] = Depends(get_db_connection),
+) -> ProductResponse:
+    settings = request.app.state.settings
+    return await _product_service.upload_product_picture(
+        conn,
+        product_id,
+        file,
+        pictures_dir=request.app.state.pictures_dir,
+        max_size_bytes=settings.max_picture_size_bytes,
+    )
+
+
+@router.delete(
+    "/{product_id}/picture",
+    response_model=ProductResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Remove a product picture (Admin only)",
+    description="Clears the product's `image_url` and deletes the stored file from `pcitures`.",
+    responses={
+        401: {"model": ErrorResponse, "description": "Unauthenticated"},
+        403: {"model": ErrorResponse, "description": "Admin role required"},
+        404: {"model": ErrorResponse, "description": "Product not found"},
+    },
+)
+async def delete_product_picture(
+    product_id: UUID,
+    request: Request,
+    _admin: dict[str, Any] = Depends(require_admin),
+    conn: AsyncConnection[dict[str, Any]] = Depends(get_db_connection),
+) -> ProductResponse:
+    return await _product_service.delete_product_picture(
+        conn,
+        product_id,
+        pictures_dir=request.app.state.pictures_dir,
+    )
 
 
 @router.delete(
@@ -157,8 +222,13 @@ async def update_product(
 )
 async def delete_product(
     product_id: UUID,
+    request: Request,
     _admin: dict[str, Any] = Depends(require_admin),
     conn: AsyncConnection[dict[str, Any]] = Depends(get_db_connection),
 ) -> Response:
-    await _product_service.delete_product(conn, product_id)
+    await _product_service.delete_product(
+        conn,
+        product_id,
+        pictures_dir=request.app.state.pictures_dir,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

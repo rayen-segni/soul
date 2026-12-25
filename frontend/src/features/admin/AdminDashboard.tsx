@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { ImagePlus, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { getProductImage } from "@/config/media";
 import {
   feedbacksApi,
   ordersApi,
@@ -38,6 +40,14 @@ const ORDER_STATUS_NEXT: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: ["CANCELLED"],
 };
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+
 export function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("products");
   const [feedbackBanner, setFeedbackBanner] = useState<{
@@ -59,6 +69,7 @@ export function AdminDashboard() {
   // Product form
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [productForm, setProductForm] = useState({
     reference: "",
     name: "",
@@ -69,6 +80,23 @@ export function AdminDashboard() {
     description: "",
     is_active: true,
   });
+  const [existingPictureUrl, setExistingPictureUrl] = useState<string | null>(null);
+  const [selectedPictureFile, setSelectedPictureFile] = useState<File | null>(null);
+  const [picturePreviewUrl, setPicturePreviewUrl] = useState<string | null>(null);
+  const [removeExistingPicture, setRemoveExistingPicture] = useState(false);
+  const pictureInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!selectedPictureFile) {
+      setPicturePreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedPictureFile);
+    setPicturePreviewUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedPictureFile]);
 
   // User create form
   const [showUserForm, setShowUserForm] = useState(false);
@@ -119,6 +147,15 @@ export function AdminDashboard() {
   }, [loadAll]);
 
   /* ---------------- Product Handlers ---------------- */
+  const resetPictureState = (imageUrl: string | null = null) => {
+    setExistingPictureUrl(imageUrl);
+    setSelectedPictureFile(null);
+    setRemoveExistingPicture(false);
+    if (pictureInputRef.current) {
+      pictureInputRef.current.value = "";
+    }
+  };
+
   const openCreateProduct = () => {
     setEditingProductId(null);
     setProductForm({
@@ -131,6 +168,7 @@ export function AdminDashboard() {
       description: "",
       is_active: true,
     });
+    resetPictureState(null);
     setShowProductForm(true);
   };
 
@@ -146,11 +184,51 @@ export function AdminDashboard() {
       description: product.description ?? "",
       is_active: product.is_active,
     });
+    resetPictureState(product.image_url);
     setShowProductForm(true);
+  };
+
+  const handlePictureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setSelectedPictureFile(null);
+      return;
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      notify("error", "Unsupported image type. Choose a JPEG, PNG, WEBP, or GIF file.");
+      if (pictureInputRef.current) {
+        pictureInputRef.current.value = "";
+      }
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      notify("error", "Image file is too large. Maximum allowed size is 5 MB.");
+      if (pictureInputRef.current) {
+        pictureInputRef.current.value = "";
+      }
+      return;
+    }
+    setSelectedPictureFile(file);
+    setRemoveExistingPicture(false);
+    setFeedbackBanner(null);
+  };
+
+  const handleClearPicture = () => {
+    if (selectedPictureFile) {
+      setSelectedPictureFile(null);
+      if (pictureInputRef.current) {
+        pictureInputRef.current.value = "";
+      }
+      return;
+    }
+    if (existingPictureUrl) {
+      setRemoveExistingPicture(true);
+    }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProduct) return;
     setFeedbackBanner(null);
 
     const parsed = productFormSchema.safeParse(productForm);
@@ -176,19 +254,50 @@ export function AdminDashboard() {
       is_active: parsed.data.is_active,
     };
 
+    setSavingProduct(true);
+    let savedProductId = editingProductId;
+    const isCreating = !editingProductId;
+
     try {
       if (editingProductId) {
         await productsApi.update(editingProductId, payload);
-        notify("success", `Updated product ${payload.reference}.`);
       } else {
-        await productsApi.create(payload);
-        notify("success", `Created product ${payload.reference}.`);
+        const created = await productsApi.create(payload);
+        savedProductId = created.id;
       }
+
+      if (savedProductId) {
+        try {
+          if (selectedPictureFile) {
+            await productsApi.uploadPicture(savedProductId, selectedPictureFile);
+          } else if (!isCreating && removeExistingPicture && existingPictureUrl) {
+            await productsApi.deletePicture(savedProductId);
+          }
+        } catch (picErr) {
+          setEditingProductId(savedProductId);
+          await loadAll();
+          notify(
+            "error",
+            `Product ${payload.reference} was saved, but updating the picture failed: ${formatApiErrorMessage(picErr, "Unable to upload picture.")}`,
+          );
+          return;
+        }
+      }
+
+      notify(
+        "success",
+        isCreating
+          ? `Created product ${payload.reference}.`
+          : `Updated product ${payload.reference}.`,
+      );
       setShowProductForm(false);
       setEditingProductId(null);
+      resetPictureState(null);
       await loadAll();
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to save product."));
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -452,6 +561,98 @@ export function AdminDashboard() {
                       }
                     />
                   </div>
+                  <div className="flex flex-col gap-2 sm:col-span-2">
+                    <label
+                      htmlFor="product-picture"
+                      className="text-xs font-medium uppercase tracking-[0.08em] text-graphite"
+                    >
+                      Product picture
+                    </label>
+                    <div className="flex flex-col gap-4 border border-line bg-stone-light/40 p-4 sm:flex-row sm:items-center">
+                      <div className="relative h-28 w-24 shrink-0 overflow-hidden border border-line-strong bg-cloud">
+                        {picturePreviewUrl ? (
+                          <Image
+                            src={picturePreviewUrl}
+                            alt="Selected product picture preview"
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        ) : existingPictureUrl && !removeExistingPicture ? (
+                          <Image
+                            src={existingPictureUrl}
+                            alt={productForm.name || "Current product picture"}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-mushroom">
+                            <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                            <span className="text-[10px] uppercase tracking-[0.08em]">
+                              No image
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col gap-2">
+                        <input
+                          ref={pictureInputRef}
+                          id="product-picture"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          onChange={handlePictureChange}
+                          className="block w-full text-xs text-graphite file:mr-3 file:cursor-pointer file:border file:border-navy file:bg-navy file:px-3 file:py-1.5 file:text-xs file:font-medium file:uppercase file:tracking-[0.08em] file:text-cloud hover:file:bg-navy-hover"
+                        />
+                        <p className="text-xs text-muted">
+                          JPEG, PNG, WEBP, or GIF up to 5 MB. Stored on the backend in{" "}
+                          <code className="font-mono text-[11px]">pcitures/</code>.
+                        </p>
+                        {selectedPictureFile && (
+                          <div className="flex items-center gap-3 text-xs text-graphite">
+                            <span className="truncate font-medium">
+                              {selectedPictureFile.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleClearPicture}
+                              className="inline-flex shrink-0 items-center gap-1 uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
+                            >
+                              <X className="h-3 w-3" aria-hidden="true" />
+                              Clear
+                            </button>
+                          </div>
+                        )}
+                        {!selectedPictureFile && existingPictureUrl && !removeExistingPicture && (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={handleClearPicture}
+                              className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              Remove current picture
+                            </button>
+                          </div>
+                        )}
+                        {!selectedPictureFile && existingPictureUrl && removeExistingPicture && (
+                          <div className="flex items-center gap-3 text-xs">
+                            <span className="text-muted">
+                              Picture will be removed on save.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setRemoveExistingPicture(false)}
+                              className="uppercase tracking-[0.08em] text-navy hover:underline cursor-pointer"
+                            >
+                              Keep picture
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                   <label className="flex items-center gap-2 text-sm text-graphite sm:col-span-2">
                     <input
                       type="checkbox"
@@ -463,14 +664,19 @@ export function AdminDashboard() {
                     Active (visible in public catalog)
                   </label>
                   <div className="flex gap-2 sm:col-span-2">
-                    <Button type="submit" size="sm">
+                    <Button type="submit" size="sm" loading={savingProduct}>
                       Save product
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      onClick={() => setShowProductForm(false)}
+                      disabled={savingProduct}
+                      onClick={() => {
+                        setShowProductForm(false);
+                        setEditingProductId(null);
+                        resetPictureState(null);
+                      }}
                     >
                       Cancel
                     </Button>
@@ -485,6 +691,7 @@ export function AdminDashboard() {
                   <table className="w-full min-w-[700px] border-collapse text-left text-sm">
                     <thead className="border-b border-line bg-stone-light text-[11px] uppercase tracking-[0.1em] text-muted">
                       <tr>
+                        <th className="px-4 py-3 font-medium">Picture</th>
                         <th className="px-4 py-3 font-medium">Reference</th>
                         <th className="px-4 py-3 font-medium">Name</th>
                         <th className="px-4 py-3 font-medium">Price</th>
@@ -494,8 +701,22 @@ export function AdminDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {products.map((product) => (
+                      {products.map((product) => {
+                        const thumb = getProductImage(product);
+                        return (
                         <tr key={product.id}>
+                          <td className="px-4 py-3">
+                            <div className="relative h-12 w-10 overflow-hidden border border-line bg-stone-light">
+                              <Image
+                                src={thumb.src}
+                                alt={thumb.alt}
+                                fill
+                                unoptimized
+                                sizes="40px"
+                                className="object-cover"
+                              />
+                            </div>
+                          </td>
                           <td className="px-4 py-3 font-mono text-xs text-mushroom">
                             {product.reference}
                           </td>
@@ -534,7 +755,8 @@ export function AdminDashboard() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

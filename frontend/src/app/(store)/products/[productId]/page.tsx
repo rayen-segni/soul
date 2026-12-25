@@ -67,13 +67,16 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   }
 
   const image = getProductImage(product);
+  const absoluteImageUrl = /^https?:\/\//i.test(image.src)
+    ? image.src
+    : `${siteConfig.url.replace(/\/+$/, "")}${image.src}`;
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     sku: product.reference,
     description: product.description ?? undefined,
-    image: `${siteConfig.url.replace(/\/+$/, "")}${image.src}`,
+    image: absoluteImageUrl,
     offers: {
       "@type": "Offer",
       url: `${siteConfig.url.replace(/\/+$/, "")}/products/${product.id}`,

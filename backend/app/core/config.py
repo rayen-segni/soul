@@ -40,6 +40,9 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 
+    pictures_dir: Path = Field(default_factory=lambda: BACKEND_DIR / "pcitures")
+    max_picture_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> list[str]:

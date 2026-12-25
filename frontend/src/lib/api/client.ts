@@ -54,7 +54,7 @@ async function request<T>(
     Accept: "application/json",
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (options.body && !headers["Content-Type"]) {
+  if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -129,6 +129,19 @@ export const productsApi = {
   },
   remove(productId: string): Promise<void> {
     return request<void>(`/api/proxy/products/${encodeURIComponent(productId)}`, {
+      method: "DELETE",
+    });
+  },
+  uploadPicture(productId: string, file: File): Promise<ProductResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<ProductResponse>(`/api/proxy/products/${encodeURIComponent(productId)}/picture`, {
+      method: "POST",
+      body: formData,
+    });
+  },
+  deletePicture(productId: string): Promise<ProductResponse> {
+    return request<ProductResponse>(`/api/proxy/products/${encodeURIComponent(productId)}/picture`, {
       method: "DELETE",
     });
   },

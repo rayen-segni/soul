@@ -104,6 +104,7 @@ export interface ProductResponse {
   available_colors: string[];
   available_sizes: string[];
   description: string | null;
+  image_url: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -117,6 +118,7 @@ export interface ProductCreateRequest {
   available_colors: string[];
   available_sizes: string[];
   description?: string | null;
+  image_url?: string | null;
   is_active?: boolean;
 }
 
@@ -128,6 +130,7 @@ export interface ProductUpdateRequest {
   available_colors?: string[];
   available_sizes?: string[];
   description?: string | null;
+  image_url?: string | null;
   is_active?: boolean;
 }
 

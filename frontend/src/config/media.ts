@@ -46,14 +46,23 @@ function pickImageIndex(seed: string): number {
 }
 
 export function getProductImage(
-  product: Pick<ProductResponse, "id" | "reference" | "name">,
+  product: Pick<ProductResponse, "id" | "reference" | "name"> & {
+    image_url?: string | null;
+  },
 ): ProductMediaAsset {
+  if (product.image_url) {
+    return {
+      src: product.image_url,
+      alt: `${product.name} (${product.reference})`,
+    };
+  }
+
   const combined = `${product.reference} ${product.name}`;
   const matched = REFERENCE_MEDIA_MAP.find((entry) => entry.match.test(combined));
   const src =
     matched?.src ??
     FALLBACK_CATALOG_IMAGES[pickImageIndex(product.reference || product.id)] ??
-    "/images/product-jacket.png";
+    "/images/product-jacket.svg";
 
   return {
     src,
@@ -62,7 +71,9 @@ export function getProductImage(
 }
 
 export function getProductGallery(
-  product: Pick<ProductResponse, "id" | "reference" | "name">,
+  product: Pick<ProductResponse, "id" | "reference" | "name"> & {
+    image_url?: string | null;
+  },
 ): ProductMediaAsset[] {
   const primary = getProductImage(product);
   return [
