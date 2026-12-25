@@ -18,9 +18,9 @@ export function ProductGallery({ images }: { images: ProductMediaAsset[] }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.72, ease: LUXURY_EASE }}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-stone-light">
+      <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-md border border-line bg-stone-light">
         <AnimatePresence mode="wait">
           <motion.div
             key={`${active.src}-${activeIndex}`}
@@ -37,7 +37,7 @@ export function ProductGallery({ images }: { images: ProductMediaAsset[] }) {
               unoptimized
               priority
               sizes="(max-width: 1024px) 100vw, 55vw"
-              className="object-cover"
+              className="object-cover transition-transform duration-700 group-hover:scale-[1.015]"
             />
           </motion.div>
         </AnimatePresence>
@@ -53,7 +53,7 @@ export function ProductGallery({ images }: { images: ProductMediaAsset[] }) {
               aria-label={`View image ${idx + 1}`}
               aria-current={idx === activeIndex ? "true" : undefined}
               className={cn(
-                "relative aspect-[4/5] overflow-hidden border bg-stone-light transition-all duration-200 cursor-pointer",
+                "relative aspect-[4/5] overflow-hidden rounded-sm border bg-stone-light transition-all duration-200 cursor-pointer",
                 idx === activeIndex
                   ? "border-navy opacity-100"
                   : "border-line opacity-75 hover:border-line-strong hover:opacity-100",

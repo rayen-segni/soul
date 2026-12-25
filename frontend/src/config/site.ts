@@ -11,9 +11,14 @@ export const siteConfig = {
     alt: "Soul interlocking monogram",
   },
   contact: {
-    email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "",
-    phone: process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || "",
-    instagram: process.env.NEXT_PUBLIC_CONTACT_INSTAGRAM?.trim() || "",
+    instagram: {
+      href: "https://www.instagram.com/soul_clothingbrand11/",
+      label: "@soul_clothingbrand11",
+    },
+    whatsapp: {
+      href: "https://wa.me/21626036363",
+      label: "+216 26 036 363",
+    },
   },
   navigation: [
     { label: "Home", href: "/" },

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -10,8 +9,11 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  const { email, phone, instagram } = siteConfig.contact;
-  const hasAnyChannel = Boolean(email || phone || instagram);
+  const { instagram, whatsapp } = siteConfig.contact;
+  const channels = [
+    { channel: "Instagram", ...instagram },
+    { channel: "WhatsApp", ...whatsapp },
+  ];
 
   return (
     <div className="container-editorial py-12 sm:py-16">
@@ -26,59 +28,27 @@ export default function ContactPage() {
         </p>
 
         <div className="mt-10 border border-line bg-cloud p-6 sm:p-8">
-          {hasAnyChannel ? (
-            <dl className="flex flex-col divide-y divide-line">
-              {email && (
-                <div className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:justify-between">
-                  <dt className="text-xs uppercase tracking-[0.12em] text-mushroom">Email</dt>
-                  <dd className="text-sm font-medium text-navy">
-                    <a href={`mailto:${email}`} className="underline underline-offset-4">
-                      {email}
-                    </a>
-                  </dd>
-                </div>
-              )}
-              {phone && (
-                <div className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:justify-between">
-                  <dt className="text-xs uppercase tracking-[0.12em] text-mushroom">Phone</dt>
-                  <dd className="text-sm font-medium text-navy">{phone}</dd>
-                </div>
-              )}
-              {instagram && (
-                <div className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:justify-between">
-                  <dt className="text-xs uppercase tracking-[0.12em] text-mushroom">Instagram</dt>
-                  <dd className="text-sm font-medium text-navy">{instagram}</dd>
-                </div>
-              )}
-            </dl>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <p className="text-sm leading-relaxed text-graphite">
-                Direct contact channels have not yet been configured in this environment. Set{" "}
-                <code className="bg-stone-light px-1.5 py-0.5 text-xs">
-                  NEXT_PUBLIC_CONTACT_EMAIL
-                </code>
-                ,{" "}
-                <code className="bg-stone-light px-1.5 py-0.5 text-xs">
-                  NEXT_PUBLIC_CONTACT_PHONE
-                </code>
-                , or{" "}
-                <code className="bg-stone-light px-1.5 py-0.5 text-xs">
-                  NEXT_PUBLIC_CONTACT_INSTAGRAM
-                </code>{" "}
-                to publish them here.
-              </p>
-              <div>
-                <Link
-                  href="/feedback"
-                  className="link-editorial text-xs font-medium uppercase tracking-[0.12em] text-navy"
-                >
-                  Leave feedback instead
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+          <dl className="flex flex-col divide-y divide-line">
+            {channels.map(({ channel, href, label }) => (
+              <div
+                key={channel}
+                className="flex flex-col gap-1 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <dt className="text-xs uppercase tracking-[0.12em] text-muted">{channel}</dt>
+                <dd className="text-sm font-medium text-graphite">
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 underline underline-offset-4 transition-colors hover:text-black"
+                  >
+                    {label}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </dd>
               </div>
-            </div>
-          )}
+            ))}
+          </dl>
         </div>
       </div>
     </div>

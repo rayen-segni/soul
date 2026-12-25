@@ -68,7 +68,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
   };
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+    <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
       <div className="lg:col-span-7">
         <ProductGallery images={gallery} />
       </div>
@@ -77,28 +77,42 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, delay: 0.1, ease: LUXURY_EASE }}
-        className="flex flex-col gap-6 lg:col-span-5"
+        className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 lg:self-start"
       >
-        <div className="border-t border-navy/20 pt-5 sm:pt-6">
+        <div className="rounded-md border border-line bg-cloud p-5 sm:p-7">
           <div className="flex items-start justify-between gap-4">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-mushroom">
+            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted">
               {product.reference}
             </p>
-            <span className="border border-line bg-stone-light px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-navy">
-              Preorder
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em]",
+                isAvailable
+                  ? "border-line bg-stone-light text-graphite"
+                  : "border-danger/20 bg-danger-bg text-danger",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  isAvailable ? "bg-graphite" : "bg-danger",
+                )}
+              />
+              {isAvailable ? "Preorder" : "Unavailable"}
             </span>
           </div>
 
-          <h1 className="mt-2 font-heading text-2xl font-medium leading-tight text-graphite sm:text-3xl">
+          <h1 className="mt-3 font-heading text-3xl font-medium leading-tight tracking-[-0.04em] text-graphite sm:text-4xl">
             {product.name}
           </h1>
 
-          <div className="mt-4 flex items-baseline justify-between gap-4 border-b border-line pb-5">
-            <PriceDisplay amount={product.unit_price} className="text-xl" />
+          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-y border-line py-4">
+            <PriceDisplay amount={product.unit_price} className="text-2xl font-medium" />
             <span
               className={cn(
-                "text-xs uppercase tracking-[0.08em]",
-                isAvailable ? "text-success" : "text-danger",
+                "text-[10px] font-medium uppercase tracking-[0.12em]",
+                isAvailable ? "text-muted" : "text-danger",
               )}
             >
               {isAvailable ? `${product.quantity} available` : "Out of stock"}
@@ -111,7 +125,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
 
           {/* Color selector */}
           {product.available_colors.length > 0 && (
-            <div className="mt-6">
+            <div className="mt-7">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.1em]">
                 <span className="font-medium text-graphite">Color</span>
                 <AnimatePresence mode="wait">
@@ -142,7 +156,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                         setValidationError(null);
                       }}
                       className={cn(
-                        "relative inline-flex items-center gap-2 border px-3.5 py-2 text-xs transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
+                        "relative inline-flex items-center gap-2 rounded-xs border px-3.5 py-2.5 text-xs transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
                         active
                           ? "border-navy text-cloud"
                           : "border-line-strong bg-cloud text-graphite hover:border-navy",
@@ -173,7 +187,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
 
           {/* Size selector */}
           {product.available_sizes.length > 0 && (
-            <div className="mt-6">
+            <div className="mt-7">
               <div className="flex items-center justify-between text-xs uppercase tracking-[0.1em]">
                 <span className="font-medium text-graphite">Size</span>
                 <AnimatePresence mode="wait">
@@ -203,7 +217,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                         setValidationError(null);
                       }}
                       className={cn(
-                        "relative min-w-12 border px-3.5 py-2 text-xs font-medium uppercase tracking-[0.06em] transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
+                        "relative min-w-12 rounded-xs border px-3.5 py-2.5 text-xs font-medium uppercase tracking-[0.06em] transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer",
                         active
                           ? "border-navy text-cloud"
                           : "border-line-strong bg-cloud text-graphite hover:border-navy",
@@ -241,23 +255,23 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
           )}
 
           {/* Quantity selector */}
-          <div className="mt-6 border-t border-line pt-5">
-            <span className="text-xs font-medium uppercase tracking-[0.1em] text-graphite">
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
               Quantity
             </span>
-            <div className="mt-2.5 inline-flex items-center border border-line-strong bg-cloud">
+            <div className="inline-flex items-center overflow-hidden rounded-xs border border-line-strong bg-cloud">
               <button
                 type="button"
                 onClick={handleDecrement}
                 disabled={!isAvailable || quantity <= 1}
                 aria-label="Decrease quantity"
-                className="inline-flex h-10 w-10 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
               >
                 <Minus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <span
                 aria-live="polite"
-                className="min-w-12 px-2 text-center text-sm font-medium tabular-nums text-navy"
+                className="min-w-12 px-2 text-center text-sm font-medium tabular-nums text-graphite"
               >
                 {quantity}
               </span>
@@ -266,7 +280,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                 onClick={handleIncrement}
                 disabled={!isAvailable || quantity >= product.quantity}
                 aria-label="Increase quantity"
-                className="inline-flex h-10 w-10 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

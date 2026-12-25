@@ -3,10 +3,6 @@ import Image from "next/image";
 import { siteConfig } from "@/config/site";
 
 export function Footer() {
-  const hasContactChannels = Boolean(
-    siteConfig.contact.email || siteConfig.contact.phone || siteConfig.contact.instagram,
-  );
-
   return (
     <footer className="mt-auto border-t border-cloud/15 bg-black text-cloud">
       <div className="container-editorial py-14">
@@ -79,13 +75,24 @@ export function Footer() {
               Orders are submitted as preorders directly through the catalog. Payment is not
               collected online at submission.
             </p>
-            {hasContactChannels && (
-              <div className="mt-4 flex flex-col gap-1 text-sm text-cloud/80">
-                {siteConfig.contact.email && <span>{siteConfig.contact.email}</span>}
-                {siteConfig.contact.phone && <span>{siteConfig.contact.phone}</span>}
-                {siteConfig.contact.instagram && <span>{siteConfig.contact.instagram}</span>}
-              </div>
-            )}
+            <div className="mt-4 flex flex-col gap-2 text-sm text-cloud/80">
+              <a
+                href={siteConfig.contact.instagram.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-fit transition-colors hover:text-cloud"
+              >
+                Instagram
+              </a>
+              <a
+                href={siteConfig.contact.whatsapp.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-fit transition-colors hover:text-cloud"
+              >
+                WhatsApp
+              </a>
+            </div>
           </div>
         </div>
 

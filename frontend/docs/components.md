@@ -3,7 +3,7 @@
 ## Layout & Navigation
 
 - **`Header` (`src/components/layout/Header.tsx`)**: Sticky, solid ink-black navigation bar with the supplied pearl Soul monogram, primary links, conditional administration link (`role === "ADMIN"`), auth actions, and an accessible mobile menu.
-- **`Footer` (`src/components/layout/Footer.tsx`)**: Grounded ink-black footer with the Soul monogram, brand summary, links, preorder policy note, and env-configured contact channels.
+- **`Footer` (`src/components/layout/Footer.tsx`)**: Grounded ink-black footer with the Soul monogram, brand summary, links, preorder policy note, and Instagram/WhatsApp contact links.
 
 ## Product Components
 
@@ -33,6 +33,7 @@
 - **`ProductFormModal` (`src/features/admin/ProductFormModal.tsx`)** and **`UserFormModal` (`src/features/admin/UserFormModal.tsx`)**: Shared create/edit forms with schema-backed validation in `AdminDashboard`; user editing leaves the existing password undisclosed and only permits role changes for administrators.
 - **`OrderPrintPreview` (`src/features/admin/OrderPrintPreview.tsx`)** and **`OrderPrintTemplate` (`src/features/admin/OrderPrintTemplate.tsx`)**: Preview order packing sheets on-screen and print/export genuine A5 portrait PDFs through the browser print dialog. PDF filename is seeded from the order ID; select “Save as PDF” in the dialog to download.
 - **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive product, user, and feedback cards, plus the neutral `CustomSelect` treatment for order status filtering, user roles, and server-confirmed order status updates.
+- **`ToastNotification` (`src/components/ui/ToastNotification.tsx`)**: Accessible, responsive success/error toast with a dismiss control, longer error timeout, hover/focus pause, and reduced-motion support.
 
 ## UI Primitives (`src/components/ui/`)
 

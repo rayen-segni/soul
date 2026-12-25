@@ -40,10 +40,13 @@ import { Input } from "@/components/ui/Field";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
 import {
   EmptyState,
-  InlineAlert,
   LoadingState,
   OrderStatusBadge,
 } from "@/components/ui/States";
+import {
+  ToastNotification,
+  type ToastNotificationItem,
+} from "@/components/ui/ToastNotification";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ProductFormModal, type ProductFormValues } from "@/features/admin/ProductFormModal";
 import { UserFormModal, type UserFormValues } from "@/features/admin/UserFormModal";
@@ -93,10 +96,8 @@ export function AdminDashboard() {
   const { user: currentUser } = useAuth();
   const canManageRoles = currentUser?.role === "ADMIN";
   const [tab, setTab] = useState<AdminTab>("products");
-  const [feedbackBanner, setFeedbackBanner] = useState<{
-    tone: "error" | "success";
-    message: string;
-  } | null>(null);
+  const [notification, setNotification] = useState<ToastNotificationItem | null>(null);
+  const notificationId = useRef(0);
 
   // Collections
   const [products, setProducts] = useState<ProductResponse[]>([]);
@@ -162,9 +163,12 @@ export function AdminDashboard() {
     role: "USER" as UserRole,
   });
 
-  const notify = (tone: "error" | "success", message: string) => {
-    setFeedbackBanner({ tone, message });
-  };
+  const notify = useCallback((tone: "error" | "success", message: string) => {
+    setNotification({ id: ++notificationId.current, tone, message });
+  }, []);
+  const dismissNotification = useCallback((id: number) => {
+    setNotification((current) => (current?.id === id ? null : current));
+  }, []);
 
   const loadAll = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
@@ -192,7 +196,7 @@ export function AdminDashboard() {
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, [orderStatusFilter, fbUserIdFilter]);
+  }, [orderStatusFilter, fbUserIdFilter, notify]);
 
   useEffect(() => {
     void loadAll();
@@ -299,8 +303,6 @@ export function AdminDashboard() {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingProduct) return;
-    setFeedbackBanner(null);
-
     const parsed = productFormSchema.safeParse(productForm);
     if (!parsed.success) {
       setProductFormError(parsed.error.issues[0]?.message ?? "Check product fields.");
@@ -375,7 +377,6 @@ export function AdminDashboard() {
   };
 
   const handleDeleteProduct = async (product: ProductResponse) => {
-    setFeedbackBanner(null);
     try {
       await productsApi.remove(product.id);
       notify("success", `Deleted product ${product.reference}.`);
@@ -399,7 +400,6 @@ export function AdminDashboard() {
       return;
     }
 
-    setFeedbackBanner(null);
     setUpdatingOrderStatusIds((current) => new Set(current).add(order.id));
     try {
       const updatedOrder = await ordersApi.update(order.id, { status: nextStatusValue });
@@ -425,7 +425,6 @@ export function AdminDashboard() {
   };
 
   const handleDeleteOrder = async (orderId: string) => {
-    setFeedbackBanner(null);
     try {
       await ordersApi.remove(orderId);
       notify("success", "Order deleted.");
@@ -476,7 +475,6 @@ export function AdminDashboard() {
   const handleSaveUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (savingUser) return;
-    setFeedbackBanner(null);
     setUserFormError(null);
 
     const profile = profileUpdateSchema.safeParse({
@@ -556,7 +554,6 @@ export function AdminDashboard() {
   const handleToggleUserRole = async (usr: UserResponse) => {
     if (!canManageRoles) return;
     const nextRole: UserRole = usr.role === "ADMIN" ? "USER" : "ADMIN";
-    setFeedbackBanner(null);
     try {
       await usersApi.update(usr.id, { role: nextRole });
       notify("success", `Updated ${usr.phone} role to ${nextRole}.`);
@@ -567,7 +564,6 @@ export function AdminDashboard() {
   };
 
   const handleToggleUserActive = async (usr: UserResponse) => {
-    setFeedbackBanner(null);
     try {
       await usersApi.update(usr.id, { is_active: !usr.is_active });
       notify("success", `${usr.phone} is now ${!usr.is_active ? "active" : "deactivated"}.`);
@@ -578,7 +574,6 @@ export function AdminDashboard() {
   };
 
   const handleDeleteUser = async (usr: UserResponse) => {
-    setFeedbackBanner(null);
     try {
       await usersApi.remove(usr.id);
       notify("success", `Deleted user ${usr.phone}. Historical orders preserved.`);
@@ -590,7 +585,6 @@ export function AdminDashboard() {
 
   /* ---------------- Feedback Handlers ---------------- */
   const handleDeleteFeedback = async (id: string) => {
-    setFeedbackBanner(null);
     try {
       await feedbacksApi.remove(id);
       notify("success", "Feedback entry removed.");
@@ -616,6 +610,11 @@ export function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
+      <ToastNotification
+        notification={notification}
+        onDismiss={dismissNotification}
+      />
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {metrics.map(({ label, count, icon: Icon }) => (
           <div
@@ -636,10 +635,6 @@ export function AdminDashboard() {
           </div>
         ))}
       </div>
-
-      {feedbackBanner && (
-        <InlineAlert tone={feedbackBanner.tone}>{feedbackBanner.message}</InlineAlert>
-      )}
 
       <div
         className="flex gap-1 overflow-x-auto border-b border-line"
