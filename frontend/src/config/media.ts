@@ -12,10 +12,6 @@ export const EDITORIAL_MEDIA = {
     src: "/images/hero-atmospheric.png",
     alt: "Monochromatic atmospheric silhouette with smoke and light, the Soul artistic identity",
   },
-  brand: {
-    src: "/images/brand-editorial.svg",
-    alt: "Soul material study in black, pearl, warm stone, and taupe",
-  },
 } as const;
 
 export interface ProductMediaAsset {
@@ -75,12 +71,5 @@ export function getProductGallery(
     image_url?: string | null;
   },
 ): ProductMediaAsset[] {
-  const primary = getProductImage(product);
-  return [
-    primary,
-    {
-      src: EDITORIAL_MEDIA.brand.src,
-      alt: `${product.name} editorial fabric and proportion view`,
-    },
-  ];
+  return [getProductImage(product)];
 }

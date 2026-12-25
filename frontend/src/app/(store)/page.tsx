@@ -155,10 +155,10 @@ export default async function HomePage() {
       {/* Editorial Brand Statement */}
       <section className="border-t border-line bg-cloud py-16 sm:py-20">
         <div className="container-editorial grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
-          <Reveal className="relative aspect-[10/7] overflow-hidden border border-line bg-stone-light lg:col-span-7">
+          <Reveal className="relative aspect-[10/7] overflow-hidden rounded-md border border-line bg-stone-light lg:col-span-7">
             <Image
-              src={EDITORIAL_MEDIA.brand.src}
-              alt={EDITORIAL_MEDIA.brand.alt}
+              src={EDITORIAL_MEDIA.hero.src}
+              alt={EDITORIAL_MEDIA.hero.alt}
               fill
               unoptimized
               sizes="(max-width: 1024px) 100vw, 58vw"

@@ -86,8 +86,8 @@ export default function AboutPage() {
           className="relative min-h-[360px] overflow-hidden rounded-md border border-line bg-stone-light sm:aspect-[10/7] lg:col-span-7"
         >
           <Image
-            src={EDITORIAL_MEDIA.brand.src}
-            alt={EDITORIAL_MEDIA.brand.alt}
+            src={EDITORIAL_MEDIA.hero.src}
+            alt={EDITORIAL_MEDIA.hero.alt}
             fill
             unoptimized
             sizes="(max-width: 1024px) 100vw, 58vw"

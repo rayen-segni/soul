@@ -8,7 +8,7 @@
 ## Product Components
 
 - **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, site brand, product name/price/available sizes, an unavailable state, a visit-only favorite toggle, a check-mark shortcut into the existing preorder form, and a shirt-icon Customize link to product options.
-- **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 viewer with keyboard-accessible thumbnail strip.
+- **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 product image viewer; shows a keyboard-accessible thumbnail strip when multiple product images are provided.
 - **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects staged search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`. Active filters appear as individually removable chips.
 - **`ProductFilterDialog` (`src/components/products/ProductFilterDialog.tsx`)**: Responsive, keyboard-accessible filter sheet with staged price, color, size, and reference controls; Escape and backdrop close it, and Apply sends the selected filters together.
 - **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Presents the product gallery beside a refined product panel, coordinating color/size selection, a stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.
