@@ -41,10 +41,18 @@ export function Header() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const updateScrollState = () => setScrolled(window.scrollY > 8);
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollState);
+  }, []);
 
   useEffect(() => {
     if (pathname !== "/" || user?.role !== "ADMIN") return;
@@ -79,7 +87,10 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-cloud/15 bg-black text-cloud transition-colors duration-300",
+        "sticky top-0 z-40 border-b text-cloud transition-[background-color,border-color,backdrop-filter,box-shadow] duration-300",
+        scrolled
+          ? "border-cloud/20 bg-black/75 shadow-[0_8px_24px_rgba(0,0,0,0.18)] backdrop-blur-md"
+          : "border-cloud/15 bg-black",
       )}
     >
       <div className="container-editorial flex h-[68px] items-center justify-between gap-6">
