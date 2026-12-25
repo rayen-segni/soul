@@ -124,6 +124,20 @@ const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
   CANCELLED: "border-danger/30 bg-danger-bg text-danger",
 };
 
+const NEUTRAL_ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
+  PENDING: "border-warning/25 bg-warning-bg text-warning",
+  CONFIRMED: "border-line bg-stone-light text-graphite",
+  COMPLETED: "border-success/25 bg-success-bg text-success",
+  CANCELLED: "border-danger/25 bg-danger-bg text-danger",
+};
+
+const NEUTRAL_ORDER_STATUS_DOT: Record<OrderStatus, string> = {
+  PENDING: "bg-warning",
+  CONFIRMED: "bg-graphite",
+  COMPLETED: "bg-success",
+  CANCELLED: "bg-danger",
+};
+
 export function OrderStatusBadge({
   status,
   tone = "brand",
@@ -131,19 +145,27 @@ export function OrderStatusBadge({
   status: OrderStatus;
   tone?: "brand" | "neutral";
 }) {
-  const statusStyle =
-    tone === "neutral" && status === "CONFIRMED"
-      ? "border-line bg-stone-light text-graphite"
-      : ORDER_STATUS_STYLE[status];
-
   return (
     <span
       className={cn(
-        "inline-flex items-center border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em]",
-        statusStyle,
+        "inline-flex items-center border",
+        tone === "neutral"
+          ? "gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em]"
+          : "px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em]",
+        tone === "neutral"
+          ? NEUTRAL_ORDER_STATUS_STYLE[status]
+          : ORDER_STATUS_STYLE[status],
       )}
     >
-      {status}
+      {tone === "neutral" && (
+        <span
+          aria-hidden="true"
+          className={cn("h-1.5 w-1.5 rounded-full", NEUTRAL_ORDER_STATUS_DOT[status])}
+        />
+      )}
+      {tone === "neutral"
+        ? status.charAt(0) + status.slice(1).toLowerCase()
+        : status}
     </span>
   );
 }

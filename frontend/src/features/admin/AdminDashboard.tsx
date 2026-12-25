@@ -2,7 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardList,
+  MapPin,
+  MessageSquareText,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  Printer,
+  Power,
+  Shield,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 import { getProductImage } from "@/config/media";
 import {
   feedbacksApi,
@@ -30,6 +47,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { ProductFormModal, type ProductFormValues } from "@/features/admin/ProductFormModal";
 import { UserFormModal, type UserFormValues } from "@/features/admin/UserFormModal";
+import { OrderPrintPreview } from "@/features/admin/OrderPrintPreview";
 import type {
   FeedbackResponse,
   OrderResponse,
@@ -42,15 +60,15 @@ import type {
 
 type AdminTab = "products" | "orders" | "users" | "feedbacks";
 
-const ORDER_STATUS_NEXT: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"],
-  CONFIRMED: ["CONFIRMED", "COMPLETED", "CANCELLED"],
-  COMPLETED: ["COMPLETED"],
-  CANCELLED: ["CANCELLED"],
-};
+const ORDER_STATUSES: OrderStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "COMPLETED",
+  "CANCELLED",
+];
 
-function isAllowedOrderStatus(current: OrderStatus, next: string): next is OrderStatus {
-  return ORDER_STATUS_NEXT[current].some((status) => status === next);
+function isAllowedOrderStatus(_current: OrderStatus, next: string): next is OrderStatus {
+  return ORDER_STATUSES.some((status) => status === next);
 }
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -93,6 +111,8 @@ export function AdminDashboard() {
   const [updatingOrderStatusIds, setUpdatingOrderStatusIds] = useState<Set<string>>(
     new Set(),
   );
+  const [editingOrderStatusId, setEditingOrderStatusId] = useState<string | null>(null);
+  const [orderToPrint, setOrderToPrint] = useState<OrderResponse | null>(null);
 
   // Product form
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -374,12 +394,16 @@ export function AdminDashboard() {
       notify("error", "That order status transition is not allowed.");
       return;
     }
-    if (order.status === nextStatusValue) return;
+    if (order.status === nextStatusValue) {
+      setEditingOrderStatusId(null);
+      return;
+    }
 
     setFeedbackBanner(null);
     setUpdatingOrderStatusIds((current) => new Set(current).add(order.id));
     try {
       const updatedOrder = await ordersApi.update(order.id, { status: nextStatusValue });
+      setEditingOrderStatusId(null);
       setOrders((current) => {
         if (orderStatusFilter && updatedOrder.status !== orderStatusFilter) {
           return current.filter((item) => item.id !== order.id);
@@ -576,47 +600,52 @@ export function AdminDashboard() {
     }
   };
 
-  const tabs: Array<{ id: AdminTab; label: string }> = [
-    { id: "products", label: `Products (${products.length})` },
-    { id: "orders", label: `Orders (${orders.length})` },
-    { id: "users", label: `Users (${users.length})` },
-    { id: "feedbacks", label: `Feedback (${feedbacks.length})` },
+  const metrics = [
+    { label: "Products", count: products.length, icon: Package },
+    { label: "Orders", count: orders.length, icon: ClipboardList },
+    { label: "Users", count: users.length, icon: UsersRound },
+    { label: "Feedback", count: feedbacks.length, icon: MessageSquareText },
+  ];
+
+  const tabs: Array<{ id: AdminTab; label: string; count: number }> = [
+    { id: "products", label: "Products", count: products.length },
+    { id: "orders", label: "Orders", count: orders.length },
+    { id: "users", label: "Users", count: users.length },
+    { id: "feedbacks", label: "Feedback", count: feedbacks.length },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Products</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
-            {products.length}
-          </p>
-        </div>
-        <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Orders</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
-            {orders.length}
-          </p>
-        </div>
-        <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Users</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
-            {users.length}
-          </p>
-        </div>
-        <div className="border border-line bg-cloud p-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Feedback</p>
-          <p className="mt-1 font-heading text-2xl font-medium tabular-nums text-graphite">
-            {feedbacks.length}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        {metrics.map(({ label, count, icon: Icon }) => (
+          <div
+            key={label}
+            className="group rounded-md border border-line bg-cloud p-4 transition-colors duration-200 hover:border-line-strong sm:p-5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted sm:text-[11px]">
+                {label}
+              </p>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xs bg-stone-light text-graphite transition-colors group-hover:bg-black group-hover:text-cloud">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="mt-3 font-heading text-3xl font-medium leading-none tabular-nums tracking-[-0.04em] text-graphite sm:text-4xl">
+              {count}
+            </p>
+          </div>
+        ))}
       </div>
 
       {feedbackBanner && (
         <InlineAlert tone={feedbackBanner.tone}>{feedbackBanner.message}</InlineAlert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line" role="tablist">
+      <div
+        className="flex gap-1 overflow-x-auto border-b border-line"
+        role="tablist"
+        aria-label="Administration sections"
+      >
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -625,13 +654,23 @@ export function AdminDashboard() {
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={cn(
-              "-mb-px border-b-2 px-4 py-3 text-xs font-medium uppercase tracking-[0.12em] transition-colors cursor-pointer",
+              "-mb-px inline-flex shrink-0 items-center gap-2.5 rounded-t-sm border border-b-2 border-transparent px-4 py-3 text-xs font-medium uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-graphite/30 cursor-pointer",
               tab === item.id
-                ? "border-navy text-graphite"
-                : "border-transparent text-muted hover:text-graphite",
+                ? "border-x-line border-t-line border-b-navy bg-cloud text-graphite"
+                : "text-muted hover:bg-cloud/60 hover:text-graphite",
             )}
           >
             {item.label}
+            <span
+              className={cn(
+                "min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] tabular-nums",
+                tab === item.id
+                  ? "bg-black text-cloud"
+                  : "bg-stone-light text-muted",
+              )}
+            >
+              {item.count}
+            </span>
           </button>
         ))}
       </div>
@@ -643,7 +682,23 @@ export function AdminDashboard() {
           {/* PRODUCTS TAB */}
           {tab === "products" && (
             <div className="flex flex-col gap-5">
-              <div className="flex justify-end">
+              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                    Catalog management
+                  </p>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    <h2 className="font-heading text-xl font-medium text-graphite">
+                      Products
+                    </h2>
+                    <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
+                      {products.length}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted">
+                    Manage catalog details, inventory, and visibility.
+                  </p>
+                </div>
                 <Button size="sm" onClick={openCreateProduct}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   New product
@@ -676,78 +731,129 @@ export function AdminDashboard() {
                   tone="neutral"
                 />
               ) : (
-                <div className="overflow-x-auto border border-line bg-cloud">
-                  <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-                    <thead className="border-b border-line bg-stone-light text-[11px] uppercase tracking-[0.1em] text-muted">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Picture</th>
-                        <th className="px-4 py-3 font-medium">Reference</th>
-                        <th className="px-4 py-3 font-medium">Name</th>
-                        <th className="px-4 py-3 font-medium">Price</th>
-                        <th className="px-4 py-3 font-medium">Qty</th>
-                        <th className="px-4 py-3 font-medium">Status</th>
-                        <th className="px-4 py-3 font-medium text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {products.map((product) => {
-                        const thumb = getProductImage(product);
-                        return (
-                        <tr key={product.id}>
-                          <td className="px-4 py-3">
-                            <div className="relative h-12 w-10 overflow-hidden border border-line bg-stone-light">
-                              <Image
-                                src={thumb.src}
-                                alt={thumb.alt}
-                                fill
-                                unoptimized
-                                sizes="40px"
-                                className="object-cover"
-                              />
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-graphite">
-                            {product.reference}
-                          </td>
-                          <td className="px-4 py-3 font-medium text-graphite">
-                            {product.name}
-                          </td>
-                          <td className="px-4 py-3">
-                            <PriceDisplay amount={product.unit_price} tone="neutral" className="text-sm" />
-                          </td>
-                          <td className="px-4 py-3 tabular-nums text-graphite">
-                            {product.quantity}
-                          </td>
-                          <td className="px-4 py-3 text-xs uppercase tracking-[0.08em]">
-                            {product.is_active ? (
-                              <span className="text-success">Active</span>
-                            ) : (
-                              <span className="text-muted">Inactive</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex justify-end gap-3">
-                              <button
-                                type="button"
-                                onClick={() => openEditProduct(product)}
-                                className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-graphite hover:underline cursor-pointer"
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {products.map((product) => {
+                    const image = getProductImage(product);
+
+                    return (
+                      <article
+                        key={product.id}
+                        className="rounded-md border border-line bg-cloud p-4 transition-shadow duration-200 hover:shadow-[0_4px_18px_rgba(0,0,0,0.06)] sm:p-5"
+                      >
+                        <div className="flex gap-4">
+                          <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-sm border border-line bg-stone-light sm:h-32 sm:w-28">
+                            <Image
+                              src={image.src}
+                              alt={image.alt}
+                              fill
+                              unoptimized
+                              sizes="112px"
+                              className="object-cover transition-transform duration-300 hover:scale-[1.03]"
+                            />
+                          </div>
+
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
+                                  {product.reference}
+                                </p>
+                                <h3 className="mt-1 break-words font-heading text-lg font-medium leading-snug text-graphite">
+                                  {product.name}
+                                </h3>
+                              </div>
+                              <span
+                                className={cn(
+                                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold",
+                                  product.is_active
+                                    ? "border-success/20 bg-success-bg text-success"
+                                    : "border-line bg-stone-light text-muted",
+                                )}
                               >
-                                <Pencil className="h-3 w-3" /> Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteProduct(product)}
-                                className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
-                              >
-                                <Trash2 className="h-3 w-3" /> Delete
-                              </button>
+                                <span
+                                  className={cn(
+                                    "h-1.5 w-1.5 rounded-full",
+                                    product.is_active ? "bg-success" : "bg-muted",
+                                  )}
+                                  aria-hidden="true"
+                                />
+                                {product.is_active ? "Active" : "Inactive"}
+                              </span>
                             </div>
-                          </td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+
+                            <PriceDisplay
+                              amount={product.unit_price}
+                              tone="neutral"
+                              className="mt-3 block text-base font-semibold"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-2 gap-3 border-y border-line py-3 sm:grid-cols-3">
+                          <div>
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Inventory
+                            </p>
+                            <p
+                              className={cn(
+                                "mt-1 text-xs font-medium tabular-nums",
+                                product.quantity > 0 ? "text-graphite" : "text-danger",
+                              )}
+                            >
+                              {product.quantity > 0
+                                ? `${product.quantity} in stock`
+                                : "Out of stock"}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Colors
+                            </p>
+                            <p
+                              className="mt-1 truncate text-xs text-graphite"
+                              title={product.available_colors.join(", ")}
+                            >
+                              {product.available_colors.length
+                                ? product.available_colors.join(" · ")
+                                : "Not specified"}
+                            </p>
+                          </div>
+                          <div className="col-span-2 sm:col-span-1">
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Sizes
+                            </p>
+                            <p
+                              className="mt-1 truncate text-xs text-graphite"
+                              title={product.available_sizes.join(", ")}
+                            >
+                              {product.available_sizes.length
+                                ? product.available_sizes.join(" · ")
+                                : "Not specified"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <footer className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditProduct(product)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-line-strong bg-cloud px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            Edit product
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProduct(product)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </footer>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -756,110 +862,206 @@ export function AdminDashboard() {
           {/* ORDERS TAB */}
           {tab === "orders" && (
             <div className="flex flex-col gap-5">
-              <div className="w-full sm:w-56">
-                <CustomSelect
-                  label="Filter by status"
-                  value={orderStatusFilter}
-                  tone="neutral"
-                  onValueChange={setOrderStatusFilter}
-                  options={[
-                    { value: "", label: "All statuses" },
-                    { value: "PENDING", label: "Pending" },
-                    { value: "CONFIRMED", label: "Confirmed" },
-                    { value: "COMPLETED", label: "Completed" },
-                    { value: "CANCELLED", label: "Cancelled" },
-                  ]}
-                />
+              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                    Order management
+                  </p>
+                  <h2 className="mt-1 font-heading text-xl font-medium text-graphite">
+                    Preorders
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Review customer details, update status, or print a packing sheet.
+                  </p>
+                </div>
+                <div className="flex w-full flex-col gap-2 sm:w-56">
+                  <CustomSelect
+                    label="Filter by status"
+                    value={orderStatusFilter}
+                    tone="neutral"
+                    onValueChange={setOrderStatusFilter}
+                    options={[
+                      { value: "", label: "All statuses" },
+                      { value: "PENDING", label: "Pending" },
+                      { value: "CONFIRMED", label: "Confirmed" },
+                      { value: "COMPLETED", label: "Completed" },
+                      { value: "CANCELLED", label: "Cancelled" },
+                    ]}
+                  />
+                  <p className="text-right text-xs text-muted" aria-live="polite">
+                    {orders.length} {orders.length === 1 ? "order" : "orders"}
+                  </p>
+                </div>
               </div>
 
               {orders.length === 0 ? (
-                <EmptyState title="No orders found" tone="neutral" />
+                <EmptyState
+                  title="No orders found"
+                  description={
+                    orderStatusFilter
+                      ? "Try selecting another order status."
+                      : "New preorders will appear here."
+                  }
+                  tone="neutral"
+                />
               ) : (
-                <div className="overflow-x-auto border border-line bg-cloud">
-                  <table className="w-full min-w-[820px] border-collapse text-left text-sm">
-                    <thead className="border-b border-line bg-stone-light text-[11px] uppercase tracking-[0.1em] text-muted">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Customer</th>
-                        <th className="px-4 py-3 font-medium">Item / Qty</th>
-                        <th className="px-4 py-3 font-medium">Total</th>
-                        <th className="px-4 py-3 font-medium">Type</th>
-                        <th className="px-4 py-3 font-medium">Status</th>
-                        <th className="px-4 py-3 font-medium">Date</th>
-                        <th className="px-4 py-3 font-medium text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {orders.map((order) => (
-                        <tr key={order.id}>
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-graphite">
+                <div className="grid gap-4">
+                  {orders.map((order) => {
+                    const orderedProduct = products.find(
+                      (product) => product.id === order.product_id,
+                    );
+                    const isUpdating = updatingOrderStatusIds.has(order.id);
+
+                    return (
+                      <article
+                        key={order.id}
+                        aria-labelledby={`order-heading-${order.id}`}
+                        className="rounded-md border border-line bg-cloud p-4 transition-shadow duration-200 hover:shadow-[0_4px_18px_rgba(0,0,0,0.06)] sm:p-5"
+                      >
+                        <header className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <h3
+                                id={`order-heading-${order.id}`}
+                                title={order.id}
+                                className="max-w-full truncate font-mono text-xs font-medium text-graphite"
+                              >
+                                ORDER {order.id}
+                              </h3>
+                              <span className="border-l border-line pl-3 text-[11px] uppercase tracking-[0.08em] text-muted">
+                                {order.user_id ? "Account" : "Guest"}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted">
+                              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                              {formatDate(order.created_at)}
+                            </p>
+                          </div>
+                          <OrderStatusBadge status={order.status} tone="neutral" />
+                        </header>
+
+                        <div className="grid gap-5 py-4 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_auto]">
+                          <section aria-label="Customer information">
+                            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted">
+                              Customer
+                            </p>
+                            <p className="mt-1.5 font-medium text-graphite">
                               {order.customer_first_name} {order.customer_last_name}
                             </p>
-                            <p className="text-xs text-muted">{order.customer_phone}</p>
-                            <p className="text-xs text-muted">{order.delivery_address}</p>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-graphite">
-                            <p>Qty {order.quantity}</p>
-                            <p className="text-muted">
-                              {[order.selected_color, order.selected_size]
-                                .filter(Boolean)
-                                .join(" · ") || "Standard"}
+                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted">
+                              <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {order.customer_phone}
                             </p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <PriceDisplay amount={order.total_price} tone="neutral" className="text-sm" />
-                          </td>
-                          <td className="px-4 py-3 text-xs uppercase tracking-[0.08em] text-muted">
-                            {order.user_id ? "Account" : "Guest"}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-col gap-1.5">
-                              <OrderStatusBadge status={order.status} tone="neutral" />
-                              {ORDER_STATUS_NEXT[order.status].length > 1 && (
-                                <div
-                                  className="w-40"
-                                  aria-busy={updatingOrderStatusIds.has(order.id)}
-                                >
-                                  <CustomSelect
-                                    id={`order-status-${order.id}`}
-                                    label="Change status"
-                                    value={order.status}
-                                    tone="neutral"
-                                    disabled={updatingOrderStatusIds.has(order.id)}
-                                    onValueChange={(value) =>
-                                      void handleOrderStatusChange(order, value)
-                                    }
-                                    options={ORDER_STATUS_NEXT[order.status].map((status) => ({
-                                      value: status,
-                                      label:
-                                        status.charAt(0) + status.slice(1).toLowerCase(),
-                                    }))}
-                                  />
-                                  {updatingOrderStatusIds.has(order.id) && (
-                                    <span role="status" className="text-[11px] text-muted">
-                                      Updating status…
-                                    </span>
-                                  )}
-                                </div>
-                              )}
+                            <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+                              <MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{order.delivery_address}</span>
+                            </p>
+                          </section>
+
+                          <section aria-label="Ordered product">
+                            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted">
+                              Item
+                            </p>
+                            <p className="mt-1.5 inline-flex items-start gap-1.5 font-medium text-graphite">
+                              <Package className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                              <span>
+                                {orderedProduct?.name ?? "Product details unavailable"}
+                                {orderedProduct && (
+                                  <span className="ml-1 font-mono text-[10px] font-normal text-muted">
+                                    {orderedProduct.reference}
+                                  </span>
+                                )}
+                              </span>
+                            </p>
+                            <p className="mt-1 text-xs text-muted">
+                              Qty {order.quantity}
+                              {order.selected_color ? ` · ${order.selected_color}` : ""}
+                              {order.selected_size ? ` · ${order.selected_size}` : ""}
+                            </p>
+                          </section>
+
+                          <section className="sm:col-span-2 xl:col-span-1 xl:min-w-32 xl:text-right">
+                            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted">
+                              Order total
+                            </p>
+                            <PriceDisplay
+                              amount={order.total_price}
+                              tone="neutral"
+                              className="mt-1 block text-lg font-medium"
+                            />
+                          </section>
+                        </div>
+
+                        <footer className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-end sm:justify-between">
+                          {editingOrderStatusId === order.id ? (
+                            <div
+                              className="flex w-full flex-col gap-2 sm:max-w-64 sm:flex-row sm:items-end"
+                              aria-busy={isUpdating}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <CustomSelect
+                                  id={`order-status-${order.id}`}
+                                  label="New status"
+                                  value={order.status}
+                                  tone="neutral"
+                                  disabled={isUpdating}
+                                  onValueChange={(value) =>
+                                    void handleOrderStatusChange(order, value)
+                                  }
+                                  options={ORDER_STATUSES.map((status) => ({
+                                    value: status,
+                                    label: status.charAt(0) + status.slice(1).toLowerCase(),
+                                  }))}
+                                />
+                                {isUpdating && (
+                                  <span role="status" className="mt-1 block text-[11px] text-muted">
+                                    Updating status…
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setEditingOrderStatusId(null)}
+                                disabled={isUpdating}
+                                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xs px-3 text-xs font-medium text-muted transition-colors hover:bg-stone-light hover:text-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
                             </div>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-muted">
-                            {formatDate(order.created_at)}
-                          </td>
-                          <td className="px-4 py-3 text-right">
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setEditingOrderStatusId(order.id)}
+                              aria-label={`Change status for order ${order.id}`}
+                              className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-xs border border-line-strong bg-cloud px-3.5 text-xs font-medium text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Change status
+                            </button>
+                          )}
+
+                          <div className="flex flex-wrap gap-2 sm:justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setOrderToPrint(order)}
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xs border border-line-strong bg-cloud px-3.5 text-xs font-medium text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25 cursor-pointer"
+                            >
+                              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                              Print Order
+                            </button>
                             <button
                               type="button"
                               onClick={() => void handleDeleteOrder(order.id)}
-                              className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xs px-3 text-xs font-medium text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
                             >
-                              <Trash2 className="h-3 w-3" /> Delete
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete
                             </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </div>
+                        </footer>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -868,7 +1070,21 @@ export function AdminDashboard() {
           {/* USERS TAB */}
           {tab === "users" && (
             <div className="flex flex-col gap-5">
-              <div className="flex justify-end">
+              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                    Account directory
+                  </p>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    <h2 className="font-heading text-xl font-medium text-graphite">Users</h2>
+                    <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
+                      {users.length}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted">
+                    Review account details, access, and status.
+                  </p>
+                </div>
                 <Button size="sm" onClick={openCreateUser}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add user
@@ -887,129 +1103,224 @@ export function AdminDashboard() {
                 onClose={closeUserForm}
               />
 
-              <div className="overflow-x-auto border border-line bg-cloud">
-                <table className="w-full min-w-[740px] border-collapse text-left text-sm">
-                  <thead className="border-b border-line bg-stone-light text-[11px] uppercase tracking-[0.1em] text-muted">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Name</th>
-                      <th className="px-4 py-3 font-medium">Phone</th>
-                      <th className="px-4 py-3 font-medium">Role</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {users.map((usr) => (
-                      <tr key={usr.id}>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-graphite">
-                            {usr.first_name} {usr.last_name}
-                          </p>
-                          <p className="font-mono text-[10px] text-muted">{usr.id}</p>
-                        </td>
-                        <td className="px-4 py-3 text-graphite">{usr.phone}</td>
-                        <td className="px-4 py-3 text-xs font-medium uppercase tracking-[0.08em] text-graphite">
-                          {usr.role}
-                        </td>
-                        <td className="px-4 py-3 text-xs uppercase tracking-[0.08em]">
-                          {usr.is_active ? (
-                            <span className="text-success">Active</span>
-                          ) : (
-                            <span className="text-danger">Inactive</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap justify-end gap-3 text-xs uppercase tracking-[0.08em]">
-                            <button
-                              type="button"
-                              onClick={() => openEditUser(usr)}
-                              className="text-graphite hover:underline cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            {canManageRoles && (
-                              <button
-                                type="button"
-                                onClick={() => void handleToggleUserRole(usr)}
-                                className="text-graphite hover:underline cursor-pointer"
-                              >
-                                {usr.role === "ADMIN" ? "Set USER" : "Promote ADMIN"}
-                              </button>
+              {users.length === 0 ? (
+                <EmptyState
+                  title="No user accounts found"
+                  description="New customer accounts will appear here."
+                  tone="neutral"
+                />
+              ) : (
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {users.map((usr) => (
+                    <article
+                      key={usr.id}
+                      className="rounded-md border border-line bg-cloud p-4 transition-shadow duration-200 hover:shadow-[0_4px_18px_rgba(0,0,0,0.06)] sm:p-5"
+                    >
+                      <header className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black text-sm font-semibold uppercase tracking-wide text-cloud">
+                            {(usr.first_name.charAt(0) + usr.last_name.charAt(0)).toUpperCase() || (
+                              <UserRound className="h-5 w-5" aria-hidden="true" />
                             )}
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleUserActive(usr)}
-                              className="text-muted hover:text-graphite hover:underline cursor-pointer"
-                            >
-                              {usr.is_active ? "Deactivate" : "Activate"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteUser(usr)}
-                              className="text-danger hover:underline cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate font-medium text-graphite">
+                              {usr.first_name} {usr.last_name}
+                            </h3>
+                            <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-muted">
+                              <Phone className="h-3 w-3" aria-hidden="true" />
+                              {usr.phone}
+                            </p>
                           </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-stone-light/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-graphite">
+                            {usr.role === "ADMIN" && (
+                              <Shield className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {usr.role === "ADMIN" ? "Administrator" : "User"}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold",
+                              usr.is_active
+                                ? "border-success/20 bg-success-bg text-success"
+                                : "border-danger/20 bg-danger-bg text-danger",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                usr.is_active ? "bg-success" : "bg-danger",
+                              )}
+                              aria-hidden="true"
+                            />
+                            {usr.is_active ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+                      </header>
+
+                      <div className="mt-4 flex flex-col gap-1 border-t border-line pt-3">
+                        <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                          Account ID
+                        </span>
+                        <code className="break-all font-mono text-[10px] text-graphite">
+                          {usr.id}
+                        </code>
+                      </div>
+
+                      <footer className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                        <button
+                          type="button"
+                          onClick={() => openEditUser(usr)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-line-strong bg-cloud px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Edit
+                        </button>
+                        {canManageRoles && (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleUserRole(usr)}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-line bg-cloud px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 cursor-pointer"
+                          >
+                            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                            {usr.role === "ADMIN" ? "Set as user" : "Make admin"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleUserActive(usr)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-line bg-cloud px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-graphite transition-colors hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite/25 cursor-pointer"
+                        >
+                          <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                          {usr.is_active ? "Deactivate" : "Activate"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteUser(usr)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      </footer>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* FEEDBACKS TAB */}
           {tab === "feedbacks" && (
             <div className="flex flex-col gap-5">
-              <div className="flex max-w-sm items-end gap-2">
-                <div className="flex-1">
-                  <Input
-                    label="Filter by User UUID (Admin)"
-                    placeholder="Optional user UUID"
-                    value={fbUserIdFilter}
-                    onChange={(e) => setFbUserIdFilter(e.target.value)}
-                  />
+              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                    Customer voices
+                  </p>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    <h2 className="font-heading text-xl font-medium text-graphite">
+                      Feedback
+                    </h2>
+                    <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
+                      {feedbacks.length}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted">
+                    Read and moderate feedback submitted by customers.
+                  </p>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
-                  Filter
-                </Button>
+                <div className="flex w-full flex-col gap-2 sm:max-w-md sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <Input
+                      label="Filter by user UUID"
+                      placeholder="Paste a user UUID"
+                      value={fbUserIdFilter}
+                      onChange={(e) => setFbUserIdFilter(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-[42px]"
+                    onClick={() => void loadAll()}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    Apply filter
+                  </Button>
+                </div>
               </div>
 
               {feedbacks.length === 0 ? (
-                <EmptyState title="No feedback entries found" tone="neutral" />
+                <EmptyState
+                  title="No feedback entries found"
+                  description="Submitted customer notes will appear here."
+                  tone="neutral"
+                />
               ) : (
-                <div className="flex flex-col divide-y divide-line border border-line bg-cloud">
+                <div className="grid gap-4 xl:grid-cols-2">
                   {feedbacks.map((fb) => (
-                    <div
+                    <article
                       key={fb.id}
-                      className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start"
+                      className="flex flex-col rounded-md border border-line bg-cloud p-4 transition-shadow duration-200 hover:shadow-[0_4px_18px_rgba(0,0,0,0.06)] sm:p-5"
                     >
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
-                          <span className="uppercase tracking-[0.1em] text-muted">
-                            {fb.is_anonymous ? "Anonymous" : `User ${fb.user_id}`}
+                      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-light text-graphite">
+                            <MessageSquareText className="h-4 w-4" aria-hidden="true" />
                           </span>
-                          {fb.rating !== null && (
-                            <span className="inline-flex items-center gap-1 font-medium text-graphite">
-                              <Star className="h-3 w-3 fill-graphite text-graphite" />
-                              {fb.rating}/5
-                            </span>
-                          )}
-                          <span className="text-muted">{formatDate(fb.created_at)}</span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold uppercase tracking-[0.09em] text-graphite">
+                              {fb.is_anonymous ? "Anonymous feedback" : "Customer feedback"}
+                            </p>
+                            {!fb.is_anonymous && fb.user_id && (
+                              <p
+                                title={fb.user_id}
+                                className="mt-0.5 truncate font-mono text-[10px] text-muted"
+                              >
+                                {fb.user_id}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-sm leading-relaxed text-graphite">{fb.content}</p>
+                        <time
+                          dateTime={fb.created_at}
+                          className="inline-flex items-center gap-1.5 text-xs text-muted"
+                        >
+                          <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                          {formatDate(fb.created_at)}
+                        </time>
+                      </header>
+
+                      <div className="flex flex-1 flex-col py-4">
+                        {fb.rating !== null && (
+                          <span className="mb-2 inline-flex items-center gap-1.5 self-start rounded-full border border-line bg-stone-light/70 px-2.5 py-1 text-[11px] font-medium text-graphite">
+                            <Star
+                              className="h-3.5 w-3.5 fill-black text-black"
+                              aria-hidden="true"
+                            />
+                            {fb.rating} / 5
+                          </span>
+                        )}
+                        <p className="whitespace-pre-wrap text-sm leading-[1.7] text-graphite">
+                          {fb.content}
+                        </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteFeedback(fb.id)}
-                        className="inline-flex shrink-0 items-center gap-1 text-xs uppercase tracking-[0.08em] text-danger hover:underline cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
-                      </button>
-                    </div>
+                      <footer className="border-t border-line pt-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteFeedback(fb.id)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Delete feedback
+                        </button>
+                      </footer>
+                    </article>
                   ))}
                 </div>
               )}
@@ -1017,6 +1328,15 @@ export function AdminDashboard() {
           )}
         </>
       )}
+      <OrderPrintPreview
+        order={orderToPrint}
+        product={
+          orderToPrint
+            ? products.find((product) => product.id === orderToPrint.product_id) ?? null
+            : null
+        }
+        onClose={() => setOrderToPrint(null)}
+      />
     </div>
   );
 }

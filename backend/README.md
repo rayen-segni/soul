@@ -103,8 +103,8 @@ uv run python -m app.utils.create_admin \
   --first-name "Admin" \
   --last-name "Soul" \
   --age 30 \
-  --phone "+21620000001" \
-  --home-address "1 HQ Avenue, Tunis"
+  --phone "26036363" \
+  --home-address "Sidi Hassine, Tunis"
 ```
 
 ---

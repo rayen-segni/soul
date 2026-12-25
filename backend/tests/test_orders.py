@@ -274,14 +274,51 @@ async def test_admin_order_lifecycle_and_cancellation_restores_stock(
     assert cancel_resp.json()["status"] == "CANCELLED"
     assert (await client.get(f"/api/v1/products/{sample_product['id']}")).json()["quantity"] == 10
 
-    # Cannot transition out of CANCELLED
-    assert (
-        await client.patch(
-            f"/api/v1/orders/{order_id}",
-            headers=admin_headers,
-            json={"status": "CONFIRMED"},
-        )
-    ).status_code == 400
+    await client.patch(
+        f"/api/v1/products/{sample_product['id']}",
+        headers=admin_headers,
+        json={"quantity": 0},
+    )
+    insufficient_stock_resp = await client.patch(
+        f"/api/v1/orders/{order_id}",
+        headers=admin_headers,
+        json={"status": "CONFIRMED"},
+    )
+    assert insufficient_stock_resp.status_code == 400
+    cancelled_order_resp = await client.get(f"/api/v1/orders/{order_id}", headers=admin_headers)
+    assert cancelled_order_resp.json()["status"] == "CANCELLED"
+
+    await client.patch(
+        f"/api/v1/products/{sample_product['id']}",
+        headers=admin_headers,
+        json={"quantity": 10},
+    )
+
+    # Reopening a cancelled order reserves stock again.
+    reopen_resp = await client.patch(
+        f"/api/v1/orders/{order_id}",
+        headers=admin_headers,
+        json={"status": "CONFIRMED"},
+    )
+    assert reopen_resp.status_code == 200
+    assert reopen_resp.json()["status"] == "CONFIRMED"
+    assert (await client.get(f"/api/v1/products/{sample_product['id']}")).json()["quantity"] == 6
+
+    # Administrators can also change a completed order back to pending.
+    complete_resp = await client.patch(
+        f"/api/v1/orders/{order_id}",
+        headers=admin_headers,
+        json={"status": "COMPLETED"},
+    )
+    assert complete_resp.status_code == 200
+    pending_resp = await client.patch(
+        f"/api/v1/orders/{order_id}",
+        headers=admin_headers,
+        json={"status": "PENDING"},
+    )
+    assert pending_resp.status_code == 200
+    assert pending_resp.json()["status"] == "PENDING"
+    assert (await client.get(f"/api/v1/products/{sample_product['id']}")).json()["quantity"] == 6
 
 
 async def test_concurrent_orders_prevent_overselling(

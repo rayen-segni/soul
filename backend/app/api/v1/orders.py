@@ -150,10 +150,14 @@ async def get_order(
     summary="Update a preorder (Admin only)",
     description=(
         "Allows administrators to update order status, delivery address, or selected variant. "
-        "Transitioning an order to `CANCELLED` automatically restores product inventory."
+        "Changing an order to `CANCELLED` restores product inventory; changing it out of "
+        "`CANCELLED` reserves inventory again and requires sufficient stock."
     ),
     responses={
-        400: {"model": ErrorResponse, "description": "Invalid status transition or variant option"},
+        400: {
+            "model": ErrorResponse,
+            "description": "Insufficient inventory or invalid variant option",
+        },
         401: {"model": ErrorResponse, "description": "Unauthenticated"},
         403: {"model": ErrorResponse, "description": "Admin role required"},
         404: {"model": ErrorResponse, "description": "Order not found"},

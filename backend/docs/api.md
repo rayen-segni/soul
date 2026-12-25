@@ -406,7 +406,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 }
 ```
 - **Response `200`**: `OrderResponse`
-- **Business Rules**: Allowed transitions: `PENDING -> CONFIRMED | CANCELLED | COMPLETED`, `CONFIRMED -> COMPLETED | CANCELLED`. Transitioning to `CANCELLED` restores product stock.
+- **Business Rules**: Administrators may change an order to any supported status. Transitioning to `CANCELLED` restores product stock; changing a `CANCELLED` order to another status reserves its stock again and fails if insufficient inventory is available.
 - **Errors**: `400`, `401`, `403`, `404`.
 
 #### `DELETE /api/v1/orders/{order_id}`

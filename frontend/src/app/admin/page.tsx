@@ -46,15 +46,23 @@ export default async function AdminPage() {
   }
 
   return (
-    <div className="container-editorial py-12 sm:py-16">
-      <div className="mb-8 border-b border-line pb-6">
-        <p className="text-[11px] uppercase tracking-[0.16em] text-muted">Management</p>
-        <h1 className="mt-1.5 font-heading text-3xl font-medium text-graphite sm:text-4xl">
-          Administration
-        </h1>
-        <p className="mt-1.5 text-sm text-muted">
-          Manage products, preorders, user accounts, and customer feedback.
-        </p>
+    <div className="container-editorial py-10 sm:py-14">
+      <div className="mb-8 flex flex-col gap-4 border-b border-line pb-7 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-navy" aria-hidden="true" />
+            Management
+          </p>
+          <h1 className="mt-2 font-heading text-4xl font-medium tracking-[-0.04em] text-graphite sm:text-5xl">
+            Administration
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+            Manage products, preorders, user accounts, and customer feedback.
+          </p>
+        </div>
+        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+          SOUL · Administration
+        </span>
       </div>
 
       <AdminDashboard />

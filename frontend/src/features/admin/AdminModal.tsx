@@ -6,6 +6,8 @@ import { X } from "lucide-react";
 
 interface AdminModalProps {
   open: boolean;
+  id?: string;
+  contentId?: string;
   title: string;
   titleId: string;
   description?: string;
@@ -17,6 +19,8 @@ interface AdminModalProps {
 
 export function AdminModal({
   open,
+  id,
+  contentId,
   title,
   titleId,
   description,
@@ -80,6 +84,7 @@ export function AdminModal({
       {open && (
         <motion.div
           key={titleId}
+          id={id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -91,6 +96,7 @@ export function AdminModal({
         >
           <motion.div
             ref={dialogRef}
+            id={contentId}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}

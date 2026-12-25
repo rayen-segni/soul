@@ -25,13 +25,14 @@
 ## Orders & Feedback
 
 - **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode preorder form (authenticated vs. guest) with Zod validation, duplicate-submit guard, and confirmation receipt.
-- **`FeedbackSection` (`src/components/feedback/FeedbackSection.tsx`)**: Reusable public feedback list + submission form (anonymous or authenticated) with owner/admin edit and delete actions.
+- **`FeedbackSection` (`src/components/feedback/FeedbackSection.tsx`)**: Reusable responsive feedback form and individual entry cards, rating filter, and accessible custom rating controls; supports anonymous/authenticated submissions and owner/admin edit and delete actions.
 
 ## Administration
 
 - **`AdminModal` (`src/features/admin/AdminModal.tsx`)**: Shared responsive dialog with Escape/backdrop handling, focus trapping and restoration, scroll locking, reduced-motion transitions, and submit-time close protection.
 - **`ProductFormModal` (`src/features/admin/ProductFormModal.tsx`)** and **`UserFormModal` (`src/features/admin/UserFormModal.tsx`)**: Shared create/edit forms with schema-backed validation in `AdminDashboard`; user editing leaves the existing password undisclosed and only permits role changes for administrators.
-- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses the neutral `CustomSelect` treatment for order status filtering, user roles, and server-confirmed order status updates.
+- **`OrderPrintPreview` (`src/features/admin/OrderPrintPreview.tsx`)** and **`OrderPrintTemplate` (`src/features/admin/OrderPrintTemplate.tsx`)**: Preview order packing sheets on-screen and print/export genuine A5 portrait PDFs through the browser print dialog. PDF filename is seeded from the order ID; select “Save as PDF” in the dialog to download.
+- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive product, user, and feedback cards, plus the neutral `CustomSelect` treatment for order status filtering, user roles, and server-confirmed order status updates.
 
 ## UI Primitives (`src/components/ui/`)
 

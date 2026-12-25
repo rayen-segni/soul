@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Star, Trash2 } from "lucide-react";
+import { MessageSquareText, Pencil, Star, Trash2, UserRound } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { feedbacksApi } from "@/lib/api/client";
 import { formatApiErrorMessage } from "@/lib/api/errors";
 import { feedbackSchema } from "@/lib/validation/schemas";
-import { formatDate } from "@/lib/utils/format";
+import { cn, formatDate } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
-import { Select, Textarea } from "@/components/ui/Field";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Textarea } from "@/components/ui/Field";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, InlineAlert, LoadingState } from "@/components/ui/States";
 import type { FeedbackResponse, PaginatedResponse } from "@/types/api";
@@ -156,22 +157,24 @@ export function FeedbackSection({
   };
 
   return (
-    <section aria-labelledby="feedback-heading" className="flex flex-col gap-8">
+    <section aria-labelledby="feedback-heading" className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 sm:flex-row sm:items-end">
         <div>
-          <h2 id="feedback-heading" className="font-heading text-2xl font-medium text-navy">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            Community
+          </p>
+          <h2 id="feedback-heading" className="mt-1 font-heading text-2xl font-medium text-graphite">
             {heading}
           </h2>
           {description && <p className="mt-1.5 text-sm text-muted">{description}</p>}
         </div>
 
-        <div className="w-full sm:w-48">
-          <Select
+        <div className="flex w-full flex-col gap-2 sm:w-52">
+          <CustomSelect
+            id="feedback-rating-filter"
             label="Filter by rating"
-            name="rating_filter"
             value={ratingFilter}
-            onChange={(e) => {
-              const next = e.target.value;
+            onValueChange={(next) => {
               setRatingFilter(next);
               void loadFeedbacks(1, next);
             }}
@@ -184,23 +187,33 @@ export function FeedbackSection({
               { value: "1", label: "1 star" },
             ]}
           />
+          <p className="text-right text-xs text-muted" aria-live="polite">
+            {data?.total ?? 0} {(data?.total ?? 0) === 1 ? "entry" : "entries"}
+          </p>
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-5">
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-4 border border-line bg-cloud p-6"
+            className="flex flex-col gap-5 rounded-md border border-line bg-cloud p-5 shadow-[0_4px_18px_rgba(0,0,0,0.04)] sm:p-6"
             noValidate
           >
-            <div>
-              <h3 className="font-heading text-base font-medium text-navy">Leave feedback</h3>
-              <p className="mt-1 text-xs text-muted">
-                {user
-                  ? `Posting as signed-in customer (${user.first_name}).`
-                  : "You are not signed in. Feedback will be posted anonymously."}
-              </p>
+            <div className="flex items-start gap-3 border-b border-line pb-4">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-black text-cloud">
+                <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-heading text-lg font-medium text-graphite">
+                  Leave feedback
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  {user
+                    ? `Posting as signed-in customer (${user.first_name}).`
+                    : "You are not signed in. Feedback will be posted anonymously."}
+                </p>
+              </div>
             </div>
 
             <Textarea
@@ -212,18 +225,18 @@ export function FeedbackSection({
               required
             />
 
-            <Select
+            <CustomSelect
+              id="feedback-rating"
               label="Rating (optional)"
-              name="feedback_rating"
               value={rating}
-              onChange={(e) => setRating(e.target.value)}
+              onValueChange={setRating}
               options={RATING_OPTIONS}
             />
 
             {formError && <InlineAlert tone="error">{formError}</InlineAlert>}
             {formSuccess && <InlineAlert tone="success">{formSuccess}</InlineAlert>}
 
-            <Button type="submit" variant="primary" loading={submitting}>
+            <Button type="submit" variant="primary" loading={submitting} fullWidth>
               Submit feedback
             </Button>
           </form>
@@ -231,19 +244,24 @@ export function FeedbackSection({
 
         <div className="flex flex-col gap-4 lg:col-span-7">
           {loading ? (
-            <LoadingState label="Loading feedback..." />
+            <LoadingState label="Loading feedback..." className="rounded-md" />
           ) : error ? (
-            <ErrorState description={error} />
+            <ErrorState description={error} className="rounded-md" />
           ) : !data || data.items.length === 0 ? (
             <EmptyState
               title="No feedback yet"
               description="Submitted notes and product feedback will appear here."
+              tone="neutral"
+              className="rounded-md"
             />
           ) : (
             <>
-              <div className="flex flex-col divide-y divide-line border border-line bg-cloud">
+              <div className="flex flex-col gap-3">
                 {data.items.map((item) => (
-                  <article key={item.id} className="p-5 sm:p-6">
+                  <article
+                    key={item.id}
+                    className="rounded-md border border-line bg-cloud p-5 shadow-[0_2px_12px_rgba(0,0,0,0.035)] transition-shadow duration-200 hover:shadow-[0_5px_18px_rgba(0,0,0,0.07)] sm:p-6"
+                  >
                     {editingId === item.id ? (
                       <div className="flex flex-col gap-3">
                         <Textarea
@@ -253,11 +271,11 @@ export function FeedbackSection({
                           onChange={(e) => setEditContent(e.target.value)}
                           rows={3}
                         />
-                        <Select
+                        <CustomSelect
+                          id={`edit-feedback-rating-${item.id}`}
                           label="Rating"
-                          name={`edit-rating-${item.id}`}
                           value={editRating}
-                          onChange={(e) => setEditRating(e.target.value)}
+                          onValueChange={setEditRating}
                           options={RATING_OPTIONS}
                         />
                         <div className="flex gap-2">
@@ -280,20 +298,37 @@ export function FeedbackSection({
                     ) : (
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-3">
-                            <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-mushroom">
-                              {item.is_anonymous ? "Anonymous" : "Customer"}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-stone-light text-graphite">
+                              <UserRound className="h-4 w-4" aria-hidden="true" />
                             </span>
-                            {item.rating !== null && (
+                            <span className="text-xs font-semibold uppercase tracking-[0.1em] text-graphite">
+                              {item.is_anonymous ? "Anonymous" : "Soul customer"}
+                            </span>
+                            {item.rating !== null && item.rating > 0 && (
                               <span
-                                className="inline-flex items-center gap-1 text-xs font-medium text-navy"
+                                className="inline-flex items-center gap-1 rounded-full border border-line bg-stone-light/70 px-2 py-1"
                                 aria-label={`Rated ${item.rating} out of 5`}
                               >
-                                <Star
-                                  className="h-3.5 w-3.5 fill-navy text-navy"
+                                <span
+                                  className="inline-flex items-center gap-0.5"
                                   aria-hidden="true"
-                                />
-                                {item.rating}/5
+                                >
+                                  {Array.from({ length: 5 }, (_, index) => (
+                                    <Star
+                                      key={index}
+                                      className={cn(
+                                        "h-3 w-3",
+                                        index < (item.rating ?? 0)
+                                          ? "fill-black text-black"
+                                          : "text-line-strong",
+                                      )}
+                                    />
+                                  ))}
+                                </span>
+                                <span className="text-[10px] font-semibold tabular-nums text-graphite">
+                                  {item.rating}/5
+                                </span>
                               </span>
                             )}
                           </div>
@@ -305,7 +340,7 @@ export function FeedbackSection({
                           </time>
                         </div>
 
-                        <p className="mt-3 text-sm leading-relaxed text-graphite">
+                        <p className="mt-4 whitespace-pre-wrap text-sm leading-[1.75] text-graphite">
                           {item.content}
                         </p>
 

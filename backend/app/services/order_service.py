@@ -21,13 +21,6 @@ from app.schemas.order import (
     OrderUpdateRequest,
 )
 
-ALLOWED_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
-    OrderStatus.PENDING: {OrderStatus.CONFIRMED, OrderStatus.CANCELLED, OrderStatus.COMPLETED},
-    OrderStatus.CONFIRMED: {OrderStatus.COMPLETED, OrderStatus.CANCELLED},
-    OrderStatus.COMPLETED: set(),
-    OrderStatus.CANCELLED: set(),
-}
-
 
 @dataclass(frozen=True)
 class _CustomerSnapshot:
@@ -226,7 +219,7 @@ class OrderService:
         order_id: UUID,
         payload: OrderUpdateRequest,
     ) -> OrderResponse:
-        """Admin-only order update supporting validated status transitions and stock restoration."""
+        """Admin-only order update with stock-aware status changes."""
         fields = payload.model_dump(exclude_unset=True)
 
         async with conn.transaction():
@@ -260,17 +253,36 @@ class OrderService:
                 current_status = OrderStatus(existing["status"])
                 new_status = OrderStatus(fields["status"])
                 if new_status != current_status:
-                    allowed_next = ALLOWED_STATUS_TRANSITIONS[current_status]
-                    if new_status not in allowed_next:
-                        raise BadRequestError(
-                            "Cannot transition order status from "
-                            f"{current_status.value} to {new_status.value}"
+                    quantity = int(existing["quantity"])
+                    if (
+                        current_status == OrderStatus.CANCELLED
+                        and new_status != OrderStatus.CANCELLED
+                    ):
+                        product = await self.product_repo.get_by_id_for_update(
+                            conn, existing["product_id"]
                         )
-                    clean_fields["status"] = new_status.value
-                    if new_status == OrderStatus.CANCELLED:
+                        if product is None:
+                            raise NotFoundError("Associated product not found")
+                        available_quantity = int(product["quantity"])
+                        if available_quantity < quantity:
+                            raise BadRequestError(
+                                "Insufficient product quantity available "
+                                f"(requested {quantity}, available {available_quantity})"
+                            )
+                        deducted = await self.product_repo.deduct_quantity(
+                            conn, existing["product_id"], quantity
+                        )
+                        if deducted is None:
+                            raise BadRequestError("Insufficient product quantity available")
+                    elif (
+                        current_status != OrderStatus.CANCELLED
+                        and new_status == OrderStatus.CANCELLED
+                    ):
                         await self.product_repo.restore_quantity(
-                            conn, existing["product_id"], int(existing["quantity"])
+                            conn, existing["product_id"], quantity
                         )
+
+                    clean_fields["status"] = new_status.value
 
             updated = await self.order_repo.update(conn, order_id, clean_fields)
             if updated is None:

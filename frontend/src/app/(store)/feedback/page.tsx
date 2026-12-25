@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MessageSquareText } from "lucide-react";
 import { fetchPublicFeedbacks } from "@/lib/api/server-client";
 import { FeedbackSection } from "@/components/feedback/FeedbackSection";
 
@@ -20,22 +21,32 @@ export default async function FeedbackPage() {
   }
 
   return (
-    <div className="container-editorial py-12 sm:py-16">
-      <div className="mb-10 border-b border-line pb-6">
-        <p className="text-[11px] uppercase tracking-[0.16em] text-mushroom">Community</p>
-        <h1 className="mt-1.5 font-heading text-3xl font-medium text-navy sm:text-4xl">
-          Feedback
-        </h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
-          Submit general feedback anonymously or while signed in. No personal details are
-          exposed on public entries.
-        </p>
-      </div>
+    <div className="container-editorial py-10 sm:py-14">
+      <header className="relative mb-10 overflow-hidden rounded-md bg-black px-6 py-8 text-cloud sm:mb-12 sm:px-10 sm:py-10">
+        <MessageSquareText
+          className="pointer-events-none absolute -right-3 -top-5 h-36 w-36 text-cloud/[0.06] sm:right-5 sm:top-1/2 sm:h-48 sm:w-48 sm:-translate-y-1/2"
+          strokeWidth={1}
+          aria-hidden="true"
+        />
+        <div className="relative max-w-2xl">
+          <p className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.18em] text-cloud/65 sm:text-[11px]">
+            <span className="h-1.5 w-1.5 rounded-full bg-cloud/80" aria-hidden="true" />
+            Community voices
+          </p>
+          <h1 className="mt-3 font-heading text-4xl font-medium leading-[1.05] tracking-[-0.04em] sm:text-5xl">
+            Feedback
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-cloud/75 sm:text-base">
+            Share your experience with Soul. Leave a note anonymously or while signed in;
+            public entries never display personal details.
+          </p>
+        </div>
+      </header>
 
       <FeedbackSection
         initialData={initialData}
         heading="All public entries"
-        description="Filter by rating or post a new message."
+        description="Thoughts and notes shared by our community."
       />
     </div>
   );
