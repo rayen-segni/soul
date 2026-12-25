@@ -7,17 +7,17 @@
 
 ## Product Components
 
-- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, site brand, product name/price/available sizes, an unavailable state, a visit-only favorite toggle, product details navigation, and a preorder action tied to the existing preorder flow.
+- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, site brand, product name/price/available sizes, an unavailable state, a visit-only favorite toggle, a check-mark shortcut into the existing preorder form, and a shirt-icon Customize link to product options.
 - **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 viewer with keyboard-accessible thumbnail strip.
 - **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects staged search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`. Active filters appear as individually removable chips.
 - **`ProductFilterDialog` (`src/components/products/ProductFilterDialog.tsx`)**: Responsive, keyboard-accessible filter sheet with staged price, color, size, and reference controls; Escape and backdrop close it, and Apply sends the selected filters together.
-- **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Coordinates color/size radio selection, stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.
+- **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Presents the product gallery beside a refined product panel, coordinating color/size selection, a stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.
 
 ## Size Recommendation Tool
 
 - **UI Component**: `SizeRecommendationTool` (`src/components/products/SizeRecommendationTool.tsx`)
   - Compact collapsible panel toggled by **"Find my size"** below the size selector so it never competes with product photography or the preorder button.
-  - Accepts Height (cm) and Weight (kg), invokes `recommendSize(...)`, displays `"Your suggested size: M"` with an explicit estimate disclaimer, provides a one-click **"Select {size}"** action, and lets users adjust measurements.
+  - Uses accessible height and weight sliders with plus/minus step controls, invokes `recommendSize(...)`, displays the estimate with a fit disclaimer, and provides a one-click **"Select {size}"** action.
 - **Engine**: `recommendSize` (`src/lib/utils/size-recommendation.ts`)
   - Pure, framework-independent TypeScript function covered by 9 Vitest unit tests (`src/lib/utils/size-recommendation.test.ts`).
 - **Configuration**: `src/config/sizing.ts` (`SIZING_PROFILES`, `MEASUREMENT_BOUNDS`, `inferSizingProfile`).

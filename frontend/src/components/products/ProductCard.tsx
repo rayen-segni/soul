@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, Plus } from "lucide-react";
+import { Check, Heart, Shirt } from "lucide-react";
 import { getProductImage } from "@/config/media";
 import { siteConfig } from "@/config/site";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
@@ -93,27 +93,41 @@ export function ProductCard({ product }: { product: ProductResponse }) {
         )}
 
         <div className="mt-auto flex gap-2 pt-3">
-          <Link
-            href={detailUrl}
-            aria-label={`View details and options for ${product.name}`}
-            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#E0E0E0] bg-white text-[#1A1A1A] transition-colors hover:bg-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
-          >
-            <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
-          </Link>
-
           {available ? (
             <Link
               href={preorderUrl}
-              className="inline-flex h-[38px] flex-1 items-center justify-center rounded-lg border border-[#E0E0E0] bg-white px-3 text-[13px] font-medium text-[#1A1A1A] transition-colors hover:bg-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+              aria-label={`Start preorder for ${product.name}`}
+              title="Start preorder"
+              className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#E0E0E0] bg-white text-[#1A1A1A] transition-colors hover:bg-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
             >
-              Preorder
+              <Check className="h-[18px] w-[18px]" aria-hidden="true" />
             </Link>
           ) : (
             <button
               type="button"
               disabled
-              className="inline-flex h-[38px] flex-1 cursor-not-allowed items-center justify-center rounded-lg border border-[#E0E0E0] bg-[#F5F5F5] px-3 text-[13px] font-medium text-neutral-500"
+              aria-label={`${product.name} is unavailable for preorder`}
+              className="inline-flex h-[38px] w-[38px] shrink-0 cursor-not-allowed items-center justify-center rounded-lg border border-[#E0E0E0] bg-[#F5F5F5] text-neutral-500"
             >
+              <Check className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          )}
+
+          {available ? (
+            <Link
+              href={detailUrl}
+              className="inline-flex h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-neutral-900 bg-neutral-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+            >
+              <Shirt className="h-4 w-4" aria-hidden="true" />
+              Customize
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-[38px] flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-[#E0E0E0] bg-[#F5F5F5] px-3 text-[13px] font-medium text-neutral-500"
+            >
+              <Shirt className="h-4 w-4" aria-hidden="true" />
               Unavailable
             </button>
           )}
