@@ -48,7 +48,7 @@ export default async function HomePage() {
           unoptimized
           priority
           sizes="100vw"
-          className="object-cover object-[58%_50%] sm:object-center"
+          className="object-cover object-[58%_0%] sm:object-center"
         />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(12,11,10,0.82)_0%,rgba(12,11,10,0.48)_48%,rgba(12,11,10,0.12)_100%)]" />
 
@@ -74,14 +74,14 @@ export default async function HomePage() {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/shop"
-                  className="group inline-flex min-h-12 items-center gap-5 bg-cloud px-6 text-xs font-semibold uppercase tracking-[0.12em] text-navy transition-colors duration-200 hover:bg-stone active:scale-[0.985]"
+                  className="group inline-flex min-h-12 items-center gap-5 rounded-sm bg-cloud px-6 text-xs font-semibold uppercase tracking-[0.12em] text-navy transition-colors duration-200 hover:bg-stone active:scale-[0.985]"
                 >
                   Explore the collection
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/about"
-                  className="group inline-flex min-h-12 items-center gap-5 border border-cloud/45 px-6 text-xs font-semibold uppercase tracking-[0.12em] text-cloud transition-colors duration-200 hover:border-cloud hover:bg-cloud/10 active:scale-[0.985]"
+                  className="group inline-flex min-h-12 items-center gap-5 rounded-sm border border-cloud/45 px-6 text-xs font-semibold uppercase tracking-[0.12em] text-cloud transition-colors duration-200 hover:border-cloud hover:bg-cloud/10 active:scale-[0.985]"
                 >
                   Discover the brand
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />

@@ -95,7 +95,7 @@ const createEmptyUserForm = (): UserFormValues => ({
 export function AdminDashboard() {
   const { user: currentUser } = useAuth();
   const canManageRoles = currentUser?.role === "ADMIN";
-  const [tab, setTab] = useState<AdminTab>("products");
+  const [tab, setTab] = useState<AdminTab>("orders");
   const [notification, setNotification] = useState<ToastNotificationItem | null>(null);
   const notificationId = useRef(0);
 
@@ -601,11 +601,21 @@ export function AdminDashboard() {
     { label: "Feedback", count: feedbacks.length, icon: MessageSquareText },
   ];
 
-  const tabs: Array<{ id: AdminTab; label: string; count: number }> = [
-    { id: "products", label: "Products", count: products.length },
-    { id: "orders", label: "Orders", count: orders.length },
-    { id: "users", label: "Users", count: users.length },
-    { id: "feedbacks", label: "Feedback", count: feedbacks.length },
+  const tabs: Array<{
+    id: AdminTab;
+    label: string;
+    count: number;
+    icon: typeof Package;
+  }> = [
+    { id: "products", label: "Products", count: products.length, icon: Package },
+    { id: "orders", label: "Orders", count: orders.length, icon: ClipboardList },
+    { id: "users", label: "Users", count: users.length, icon: UsersRound },
+    {
+      id: "feedbacks",
+      label: "Feedback",
+      count: feedbacks.length,
+      icon: MessageSquareText,
+    },
   ];
 
   return (
@@ -637,7 +647,7 @@ export function AdminDashboard() {
       </div>
 
       <div
-        className="flex gap-1 overflow-x-auto border-b border-line"
+        className="grid grid-cols-2 gap-2 border-b border-line pb-3 sm:flex sm:gap-1 sm:pb-0"
         role="tablist"
         aria-label="Administration sections"
       >
@@ -649,12 +659,13 @@ export function AdminDashboard() {
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={cn(
-              "-mb-px inline-flex shrink-0 items-center gap-2.5 rounded-t-sm border border-b-2 border-transparent px-4 py-3 text-xs font-medium uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-graphite/30 cursor-pointer",
+              "inline-flex items-center justify-center gap-2.5 rounded-sm border border-b-2 border-transparent px-3 py-3 text-xs font-medium uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-graphite/30 cursor-pointer sm:-mb-px sm:shrink-0 sm:justify-start sm:rounded-t-sm sm:px-4",
               tab === item.id
                 ? "border-x-line border-t-line border-b-navy bg-cloud text-graphite"
                 : "text-muted hover:bg-cloud/60 hover:text-graphite",
             )}
           >
+            <item.icon className="h-4 w-4" aria-hidden="true" />
             {item.label}
             <span
               className={cn(

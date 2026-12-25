@@ -4,12 +4,37 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Shield, User, X } from "lucide-react";
+import {
+  Home,
+  Info,
+  Mail,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  Shield,
+  ShoppingBag,
+  User,
+  UserPlus,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/features/auth/AuthContext";
 import { LUXURY_EASE } from "@/components/ui/MotionPrimitives";
 import { cn } from "@/lib/utils/format";
+
+const NAVIGATION_ICONS: Record<
+  (typeof siteConfig.navigation)[number]["href"],
+  LucideIcon
+> = {
+  "/": Home,
+  "/shop": ShoppingBag,
+  "/about": Info,
+  "/feedback": MessageSquareText,
+  "/contact": Mail,
+};
 
 export function Header() {
   const pathname = usePathname();
@@ -20,6 +45,16 @@ export function Header() {
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== "/" || user?.role !== "ADMIN") return;
+
+    const redirectKey = "soul-admin-initial-redirected";
+    if (window.sessionStorage.getItem(redirectKey)) return;
+
+    window.sessionStorage.setItem(redirectKey, "true");
+    router.replace("/admin");
+  }, [pathname, router, user?.role]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -72,16 +107,18 @@ export function Header() {
         <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
           {siteConfig.navigation.map((item) => {
             const active = isActive(item.href);
+            const Icon = NAVIGATION_ICONS[item.href];
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "nav-link-underline text-xs uppercase tracking-[0.12em] transition-colors duration-200 focus-visible:outline-cloud",
+                  "nav-link-underline inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] transition-colors duration-200 focus-visible:outline-cloud",
                   active ? "text-cloud" : "text-cloud/75 hover:text-cloud",
                 )}
               >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {item.label}
               </Link>
             );
@@ -117,8 +154,9 @@ export function Header() {
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="text-xs uppercase tracking-[0.12em] text-cloud/65 transition-colors hover:text-cloud cursor-pointer focus-visible:outline-cloud"
+                className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-xs uppercase tracking-[0.12em] text-cloud/65 transition-colors hover:bg-cloud/10 hover:text-cloud cursor-pointer focus-visible:outline-cloud"
               >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Sign out
               </button>
             </div>
@@ -126,10 +164,11 @@ export function Header() {
             <Link
               href="/login"
               className={cn(
-                "inline-flex items-center gap-1.5 border border-cloud/35 px-4 py-1.5 text-xs uppercase tracking-[0.12em] transition-colors hover:border-cloud hover:bg-cloud/10 focus-visible:outline-cloud",
+                "inline-flex items-center gap-1.5 rounded-sm border border-cloud/35 px-4 py-1.5 text-xs uppercase tracking-[0.12em] transition-colors hover:border-cloud hover:bg-cloud/10 focus-visible:outline-cloud",
                 isActive("/login") && "border-cloud bg-cloud/10",
               )}
             >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Sign in
             </Link>
           )}
@@ -163,19 +202,23 @@ export function Header() {
             className="overflow-hidden border-t border-cloud/15 bg-black md:hidden"
           >
             <div className="container-editorial flex flex-col divide-y divide-cloud/10 py-2">
-              {siteConfig.navigation.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive(item.href) ? "page" : undefined}
-                  className={cn(
-                    "py-3.5 text-sm uppercase tracking-[0.12em] transition-colors",
-                    isActive(item.href) ? "text-cloud font-medium" : "text-cloud/75",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {siteConfig.navigation.map((item) => {
+                const Icon = NAVIGATION_ICONS[item.href];
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2.5 py-3.5 text-sm uppercase tracking-[0.12em] transition-colors",
+                      isActive(item.href) ? "text-cloud font-medium" : "text-cloud/75",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                );
+              })}
 
               {user?.role === "ADMIN" && (
                 <Link
@@ -199,8 +242,9 @@ export function Header() {
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="py-3.5 text-left text-sm uppercase tracking-[0.12em] text-cloud/65 cursor-pointer"
+                    className="inline-flex items-center gap-2.5 rounded-sm px-2 py-3.5 text-left text-sm uppercase tracking-[0.12em] text-cloud/65 transition-colors hover:bg-cloud/10 hover:text-cloud cursor-pointer focus-visible:outline-cloud"
                   >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sign out
                   </button>
                 </>
@@ -208,14 +252,16 @@ export function Header() {
                 <div className="flex gap-3 py-4">
                   <Link
                     href="/login"
-                    className="flex-1 border border-cloud/40 py-2.5 text-center text-xs uppercase tracking-[0.12em] text-cloud transition-colors hover:border-cloud hover:bg-cloud/10"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-sm border border-cloud/40 py-2.5 text-xs uppercase tracking-[0.12em] text-cloud transition-colors hover:border-cloud hover:bg-cloud/10"
                   >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
                     Sign in
                   </Link>
                   <Link
                     href="/register"
-                    className="flex-1 bg-cloud py-2.5 text-center text-xs font-medium uppercase tracking-[0.12em] text-navy transition-opacity hover:opacity-90"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-sm bg-cloud py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-navy transition-opacity hover:opacity-90"
                   >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
                     Register
                   </Link>
                 </div>
