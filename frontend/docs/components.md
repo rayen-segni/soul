@@ -2,7 +2,7 @@
 
 ## Layout & Navigation
 
-- **`Header` (`src/components/layout/Header.tsx`)**: Sticky navigation bar with the supplied pearl Soul monogram, primary links, conditional administration link (`role === "ADMIN"`), auth actions, and an accessible mobile menu. The homepage header is subtly translucent at the top and becomes solid ink-black after scrolling.
+- **`Header` (`src/components/layout/Header.tsx`)**: Sticky, solid ink-black navigation bar with the supplied pearl Soul monogram, primary links, conditional administration link (`role === "ADMIN"`), auth actions, and an accessible mobile menu.
 - **`Footer` (`src/components/layout/Footer.tsx`)**: Grounded ink-black footer with the Soul monogram, brand summary, links, preorder policy note, and env-configured contact channels.
 
 ## Product Components

@@ -16,14 +16,6 @@ export function Header() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const updateHeader = () => setScrolled(window.scrollY > 24);
-    updateHeader();
-    window.addEventListener("scroll", updateHeader, { passive: true });
-    return () => window.removeEventListener("scroll", updateHeader);
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -52,10 +44,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b text-cloud transition-[background-color,border-color] duration-300",
-        pathname === "/" && !scrolled
-          ? "border-cloud/10 bg-navy/80 backdrop-blur-[2px]"
-          : "border-cloud/15 bg-navy",
+        "sticky top-0 z-40 border-b border-cloud/15 bg-navy text-cloud transition-colors duration-300",
       )}
     >
       <div className="container-editorial flex h-[68px] items-center justify-between gap-6">
