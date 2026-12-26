@@ -341,6 +341,12 @@ export function AccountDashboard({ initialUser }: { initialUser: UserResponse })
                       </div>
                       <div>
                         <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                          Delivery number
+                        </dt>
+                        <dd className="mt-1 text-graphite">{order.delivery_number}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
                           Delivery address
                         </dt>
                         <dd className="mt-1 break-words text-graphite">

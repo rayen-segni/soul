@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
+  BellRing,
   CalendarDays,
   ClipboardList,
   ContactRound,
@@ -24,6 +25,7 @@ import {
 import { getProductImage } from "@/config/media";
 import {
   feedbacksApi,
+  notificationsApi,
   ordersApi,
   productsApi,
   usersApi,
@@ -36,6 +38,12 @@ import {
   registerSchema,
 } from "@/lib/validation/schemas";
 import { cn, formatDate } from "@/lib/utils/format";
+import {
+  createBrowserPushSubscription,
+  hasBrowserPushSubscription,
+  requestBrowserPushPermission,
+  supportsBrowserPush,
+} from "@/lib/notifications/browser-push";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Input } from "@/components/ui/Field";
@@ -51,6 +59,7 @@ import {
 } from "@/components/ui/ToastNotification";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ProductFormModal, type ProductFormValues } from "@/features/admin/ProductFormModal";
+import { DeleteConfirmationModal } from "@/features/admin/DeleteConfirmationModal";
 import { UserFormModal, type UserFormValues } from "@/features/admin/UserFormModal";
 import { OrderPrintPreview } from "@/features/admin/OrderPrintPreview";
 import type {
@@ -65,6 +74,24 @@ import type {
 } from "@/types/api";
 
 type AdminTab = "products" | "orders" | "users" | "feedbacks" | "waitlist";
+type PendingAdminDelete =
+  | { kind: "product"; product: ProductResponse }
+  | { kind: "order"; order: OrderResponse }
+  | { kind: "user"; user: UserResponse }
+  | { kind: "feedback"; id: string };
+
+function getDeleteItemLabel(target: PendingAdminDelete): string {
+  switch (target.kind) {
+    case "product":
+      return `product ${target.product.reference}`;
+    case "order":
+      return `order ${target.order.id.slice(0, 8)}`;
+    case "user":
+      return `user ${target.user.phone}`;
+    case "feedback":
+      return "this feedback entry";
+  }
+}
 
 const ORDER_STATUSES: OrderStatus[] = [
   "PENDING",
@@ -101,6 +128,12 @@ export function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("orders");
   const [notification, setNotification] = useState<ToastNotificationItem | null>(null);
   const notificationId = useRef(0);
+  const [pendingDelete, setPendingDelete] = useState<PendingAdminDelete | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [pushStatus, setPushStatus] = useState<
+    "checking" | "enabled" | "disabled" | "enabling" | "blocked" | "unsupported" | "unavailable"
+  >("checking");
+  const [pushPublicKey, setPushPublicKey] = useState<string | null>(null);
 
   // Collections
   const [products, setProducts] = useState<ProductResponse[]>([]);
@@ -112,6 +145,8 @@ export function AdminDashboard() {
 
   // Filters
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
+  const [orderProductFilter, setOrderProductFilter] = useState("");
+  const [waitlistProductFilter, setWaitlistProductFilter] = useState("");
   const [fbUserIdFilter, setFbUserIdFilter] = useState("");
   const [updatingOrderStatusIds, setUpdatingOrderStatusIds] = useState<Set<string>>(
     new Set(),
@@ -177,6 +212,60 @@ export function AdminDashboard() {
     setNotification((current) => (current?.id === id ? null : current));
   }, []);
 
+  useEffect(() => {
+    if (!canManageRoles) return;
+    if (!supportsBrowserPush()) {
+      setPushStatus("unsupported");
+      return;
+    }
+
+    let active = true;
+    void Promise.all([
+      hasBrowserPushSubscription(),
+      notificationsApi.getPushPublicKey(),
+    ])
+      .then(([hasSubscription, { public_key }]) => {
+        if (!active) return;
+        setPushPublicKey(public_key);
+        setPushStatus(
+          !public_key ? "unavailable" : hasSubscription ? "enabled" : "disabled",
+        );
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setPushStatus("unavailable");
+        notify("error", formatApiErrorMessage(err, "Unable to check browser notification status."));
+      });
+    return () => {
+      active = false;
+    };
+  }, [canManageRoles, notify]);
+
+  const handleEnableBrowserAlerts = async () => {
+    if (!pushPublicKey) {
+      setPushStatus("unavailable");
+      notify("error", "Browser push notifications are not configured on the server.");
+      return;
+    }
+
+    setPushStatus("enabling");
+    try {
+      const permissionGranted = await requestBrowserPushPermission();
+      if (!permissionGranted) {
+        setPushStatus("blocked");
+        return;
+      }
+
+      const subscription = await createBrowserPushSubscription(pushPublicKey);
+      await notificationsApi.registerPushSubscription(subscription);
+      setPushStatus("enabled");
+      notify("success", "Browser alerts are enabled on this device.");
+    } catch (err) {
+      setPushStatus("disabled");
+      notify("error", formatApiErrorMessage(err, "Unable to enable browser alerts."));
+    }
+  };
+
   const loadAll = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
     try {
@@ -184,6 +273,7 @@ export function AdminDashboard() {
         productsApi.list({ include_inactive: true, page: 1, page_size: 100 }),
         ordersApi.list({
           status: (orderStatusFilter as OrderStatus) || undefined,
+          product_id: orderProductFilter || undefined,
           page: 1,
           page_size: 100,
         }),
@@ -193,7 +283,11 @@ export function AdminDashboard() {
           page: 1,
           page_size: 100,
         }),
-        waitlistApi.list({ page: 1, page_size: 100 }),
+        waitlistApi.list({
+          product_id: waitlistProductFilter || undefined,
+          page: 1,
+          page_size: 100,
+        }),
       ]);
       setProducts(prodRes.items);
       setOrders(ordRes.items);
@@ -205,7 +299,13 @@ export function AdminDashboard() {
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, [orderStatusFilter, fbUserIdFilter, notify]);
+  }, [
+    orderStatusFilter,
+    orderProductFilter,
+    waitlistProductFilter,
+    fbUserIdFilter,
+    notify,
+  ]);
 
   useEffect(() => {
     void loadAll();
@@ -400,14 +500,8 @@ export function AdminDashboard() {
     }
   };
 
-  const handleDeleteProduct = async (product: ProductResponse) => {
-    try {
-      await productsApi.remove(product.id);
-      notify("success", `Deleted product ${product.reference}.`);
-      await loadAll(false);
-    } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to delete product."));
-    }
+  const requestDeleteProduct = (product: ProductResponse) => {
+    setPendingDelete({ kind: "product", product });
   };
 
   /* ---------------- Order Handlers ---------------- */
@@ -448,14 +542,8 @@ export function AdminDashboard() {
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
-    try {
-      await ordersApi.remove(orderId);
-      notify("success", "Order deleted.");
-      await loadAll(false);
-    } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to delete order."));
-    }
+  const requestDeleteOrder = (order: OrderResponse) => {
+    setPendingDelete({ kind: "order", order });
   };
 
   /* ---------------- User Handlers ---------------- */
@@ -597,24 +685,57 @@ export function AdminDashboard() {
     }
   };
 
-  const handleDeleteUser = async (usr: UserResponse) => {
-    try {
-      await usersApi.remove(usr.id);
-      notify("success", `Deleted user ${usr.phone}. Historical orders preserved.`);
-      await loadAll();
-    } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to delete user."));
-    }
+  const requestDeleteUser = (user: UserResponse) => {
+    setPendingDelete({ kind: "user", user });
   };
 
   /* ---------------- Feedback Handlers ---------------- */
-  const handleDeleteFeedback = async (id: string) => {
+  const requestDeleteFeedback = (id: string) => {
+    setPendingDelete({ kind: "feedback", id });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
     try {
-      await feedbacksApi.remove(id);
-      notify("success", "Feedback entry removed.");
-      await loadAll();
+      switch (pendingDelete.kind) {
+        case "product":
+          await productsApi.remove(pendingDelete.product.id);
+          notify("success", `Deleted product ${pendingDelete.product.reference}.`);
+          await loadAll(false);
+          break;
+        case "order":
+          await ordersApi.remove(pendingDelete.order.id);
+          notify("success", "Order deleted.");
+          await loadAll(false);
+          break;
+        case "user":
+          await usersApi.remove(pendingDelete.user.id);
+          notify(
+            "success",
+            `Deleted user ${pendingDelete.user.phone}. Historical orders preserved.`,
+          );
+          await loadAll();
+          break;
+        case "feedback":
+          await feedbacksApi.remove(pendingDelete.id);
+          notify("success", "Feedback entry removed.");
+          await loadAll();
+          break;
+      }
     } catch (err) {
-      notify("error", formatApiErrorMessage(err, "Unable to delete feedback."));
+      const fallbackMessage =
+        pendingDelete.kind === "product"
+          ? "Unable to delete product."
+          : pendingDelete.kind === "order"
+            ? "Unable to delete order."
+            : pendingDelete.kind === "user"
+              ? "Unable to delete user."
+              : "Unable to delete feedback.";
+      notify("error", formatApiErrorMessage(err, fallbackMessage));
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
     }
   };
 
@@ -633,6 +754,12 @@ export function AdminDashboard() {
   }> = [
     { id: "products", label: "Products", count: products.length, icon: Package },
     { id: "orders", label: "Orders", count: orders.length, icon: ClipboardList },
+    {
+      id: "waitlist",
+      label: "Waitlist",
+      count: waitlistEntries.length,
+      icon: ContactRound,
+    },
     { id: "users", label: "Users", count: users.length, icon: UsersRound },
     {
       id: "feedbacks",
@@ -640,12 +767,13 @@ export function AdminDashboard() {
       count: feedbacks.length,
       icon: MessageSquareText,
     },
-    {
-      id: "waitlist",
-      label: "Waitlist",
-      count: waitlistEntries.length,
-      icon: ContactRound,
-    },
+  ];
+  const productFilterOptions = [
+    { value: "", label: "All products" },
+    ...products.map((product) => ({
+      value: product.id,
+      label: `${product.reference} · ${product.name}`,
+    })),
   ];
 
   return (
@@ -675,6 +803,57 @@ export function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      {canManageRoles && (
+        <div className="flex flex-col gap-3 rounded-md border border-line bg-cloud p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-stone-light text-graphite">
+              <BellRing className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-graphite">Admin browser alerts</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Get notified on this device when someone joins a waitlist or submits an order.
+              </p>
+              {pushStatus === "enabled" && (
+                <p className="mt-1.5 text-xs font-medium text-success">
+                  Alerts are enabled on this device.
+                </p>
+              )}
+              {pushStatus === "blocked" && (
+                <p className="mt-1.5 text-xs font-medium text-warning">
+                  Notifications are blocked. Allow them in your browser settings to receive alerts.
+                </p>
+              )}
+              {pushStatus === "unsupported" && (
+                <p className="mt-1.5 text-xs font-medium text-warning">
+                  This browser does not support push notifications.
+                </p>
+              )}
+              {pushStatus === "unavailable" && (
+                <p className="mt-1.5 text-xs font-medium text-warning">
+                  Browser push notifications are not configured on the server.
+                </p>
+              )}
+            </div>
+          </div>
+          {pushStatus !== "enabled" &&
+            pushStatus !== "blocked" &&
+            pushStatus !== "unsupported" &&
+            pushStatus !== "unavailable" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={pushStatus === "enabling"}
+                disabled={pushStatus === "checking" || pushStatus === "enabling"}
+                onClick={() => void handleEnableBrowserAlerts()}
+              >
+                <BellRing className="h-4 w-4" aria-hidden="true" />
+                Enable alerts
+              </Button>
+            )}
+        </div>
+      )}
 
       <div
         className="grid grid-cols-2 gap-2 border-b border-line pb-3 sm:flex sm:gap-1 sm:pb-0"
@@ -896,7 +1075,7 @@ export function AdminDashboard() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleDeleteProduct(product)}
+                            onClick={() => requestDeleteProduct(product)}
                             className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -914,44 +1093,64 @@ export function AdminDashboard() {
           {/* ORDERS TAB */}
           {tab === "orders" && (
             <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-                    Order management
-                  </p>
-                  <h2 className="mt-1 font-heading text-xl font-medium text-graphite">
-                    Preorders
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Review customer details, update status, or print a packing sheet.
-                  </p>
+              <section className="overflow-visible rounded-lg border border-line bg-cloud shadow-[0_2px_10px_rgba(0,0,0,0.035)]">
+                <div className="h-1 rounded-t-lg bg-navy" aria-hidden="true" />
+                <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.9fr)] lg:items-center lg:gap-8">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-stone-light text-graphite">
+                      <ClipboardList className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                        Order management
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                        <h2 className="font-heading text-xl font-medium text-graphite">
+                          Preorders
+                        </h2>
+                        <span
+                          className="rounded-full bg-stone-light px-2.5 py-1 text-[11px] font-medium tabular-nums text-graphite"
+                          aria-live="polite"
+                        >
+                          {orders.length} {orders.length === 1 ? "order" : "orders"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                        Review customer details, update status, or print a packing sheet.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <CustomSelect
+                      label="Filter by product"
+                      value={orderProductFilter}
+                      tone="neutral"
+                      onValueChange={setOrderProductFilter}
+                      options={productFilterOptions}
+                    />
+                    <CustomSelect
+                      label="Filter by status"
+                      value={orderStatusFilter}
+                      tone="neutral"
+                      onValueChange={setOrderStatusFilter}
+                      options={[
+                        { value: "", label: "All statuses" },
+                        { value: "PENDING", label: "Pending" },
+                        { value: "CONFIRMED", label: "Confirmed" },
+                        { value: "COMPLETED", label: "Completed" },
+                        { value: "CANCELLED", label: "Cancelled" },
+                      ]}
+                    />
+                  </div>
                 </div>
-                <div className="flex w-full flex-col gap-2 sm:w-56">
-                  <CustomSelect
-                    label="Filter by status"
-                    value={orderStatusFilter}
-                    tone="neutral"
-                    onValueChange={setOrderStatusFilter}
-                    options={[
-                      { value: "", label: "All statuses" },
-                      { value: "PENDING", label: "Pending" },
-                      { value: "CONFIRMED", label: "Confirmed" },
-                      { value: "COMPLETED", label: "Completed" },
-                      { value: "CANCELLED", label: "Cancelled" },
-                    ]}
-                  />
-                  <p className="text-right text-xs text-muted" aria-live="polite">
-                    {orders.length} {orders.length === 1 ? "order" : "orders"}
-                  </p>
-                </div>
-              </div>
+              </section>
 
               {orders.length === 0 ? (
                 <EmptyState
                   title="No orders found"
                   description={
-                    orderStatusFilter
-                      ? "Try selecting another order status."
+                    orderStatusFilter || orderProductFilter
+                      ? "Try selecting another order status or product."
                       : "New preorders will appear here."
                   }
                   tone="neutral"
@@ -1002,7 +1201,9 @@ export function AdminDashboard() {
                             </p>
                             <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted">
                               <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              {order.customer_phone}
+                              <span>
+                                Delivery number: {order.delivery_number}
+                              </span>
                             </p>
                             <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
                               <MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -1103,7 +1304,7 @@ export function AdminDashboard() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteOrder(order.id)}
+                              onClick={() => requestDeleteOrder(order)}
                               className="inline-flex min-h-10 items-center gap-1.5 rounded-xs px-3 text-xs font-medium text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1251,7 +1452,7 @@ export function AdminDashboard() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDeleteUser(usr)}
+                          onClick={() => requestDeleteUser(usr)}
                           className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1365,7 +1566,7 @@ export function AdminDashboard() {
                       <footer className="border-t border-line pt-3">
                         <button
                           type="button"
-                          onClick={() => void handleDeleteFeedback(fb.id)}
+                          onClick={() => requestDeleteFeedback(fb.id)}
                           className="inline-flex min-h-9 items-center gap-1.5 rounded-xs px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1381,27 +1582,42 @@ export function AdminDashboard() {
 
           {tab === "waitlist" && (
             <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-2 border border-line bg-cloud p-4 sm:p-5">
-                <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-                  Customer interest
-                </p>
-                <div className="flex items-center gap-2.5">
-                  <h2 className="font-heading text-xl font-medium text-graphite">
-                    Product waitlist
-                  </h2>
-                  <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
-                    {waitlistEntries.length}
-                  </span>
+              <div className="flex flex-col gap-4 border border-line bg-cloud p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+                <div className="flex flex-col gap-2">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                    Customer interest
+                  </p>
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-heading text-xl font-medium text-graphite">
+                      Product waitlist
+                    </h2>
+                    <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
+                      {waitlistEntries.length}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted">
+                    Customer signups do not reserve inventory.
+                  </p>
                 </div>
-                <p className="text-sm text-muted">
-                  Customer signups do not reserve inventory.
-                </p>
+                <div className="w-full sm:w-72">
+                  <CustomSelect
+                    label="Filter by product"
+                    value={waitlistProductFilter}
+                    tone="neutral"
+                    onValueChange={setWaitlistProductFilter}
+                    options={productFilterOptions}
+                  />
+                </div>
               </div>
 
               {waitlistEntries.length === 0 ? (
                 <EmptyState
                   title="No waitlist entries yet"
-                  description="Customer signups for waitlist products will appear here."
+                  description={
+                    waitlistProductFilter
+                      ? "No signups for this product yet."
+                      : "Customer signups for waitlist products will appear here."
+                  }
                   tone="neutral"
                 />
               ) : (
@@ -1435,9 +1651,9 @@ export function AdminDashboard() {
                       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                         <div>
                           <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
-                            Phone
+                            Delivery number
                           </dt>
-                          <dd className="mt-1 text-graphite">{entry.phone}</dd>
+                          <dd className="mt-1 text-graphite">{entry.delivery_number}</dd>
                         </div>
                         <div>
                           <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -1466,6 +1682,15 @@ export function AdminDashboard() {
             : null
         }
         onClose={() => setOrderToPrint(null)}
+      />
+      <DeleteConfirmationModal
+        open={pendingDelete !== null}
+        itemLabel={pendingDelete ? getDeleteItemLabel(pendingDelete) : "this item"}
+        isSubmitting={deleting}
+        onCancel={() => {
+          if (!deleting) setPendingDelete(null);
+        }}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </div>
   );

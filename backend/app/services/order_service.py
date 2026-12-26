@@ -21,6 +21,7 @@ from app.schemas.order import (
     OrderUpdateRequest,
 )
 from app.services.product_options import match_available_option
+from app.services.push_notification_service import PushNotificationService
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class _CustomerSnapshot:
     last_name: str
     age: int
     phone: str
+    delivery_number: str | None
     delivery_address: str
 
 
@@ -40,9 +42,11 @@ class OrderService:
         self,
         order_repository: OrderRepository | None = None,
         product_repository: ProductRepository | None = None,
+        push_notification_service: PushNotificationService | None = None,
     ) -> None:
         self.order_repo = order_repository or OrderRepository()
         self.product_repo = product_repository or ProductRepository()
+        self.push_service = push_notification_service or PushNotificationService()
 
     async def create_authenticated_order(
         self,
@@ -57,6 +61,12 @@ class OrderService:
             last_name=current_user["last_name"],
             age=int(current_user["age"]),
             phone=current_user["phone"],
+            delivery_number=(
+                payload.delivery_number
+                if payload.delivery_number is not None
+                and payload.delivery_number != current_user["phone"]
+                else None
+            ),
             delivery_address=payload.delivery_address,
         )
         return await self._create_order_core(
@@ -80,6 +90,7 @@ class OrderService:
             last_name=payload.customer.last_name,
             age=payload.customer.age,
             phone=payload.customer.phone,
+            delivery_number=None,
             delivery_address=payload.customer.delivery_address,
         )
         return await self._create_order_core(
@@ -109,9 +120,7 @@ class OrderService:
             if not product["is_active"]:
                 raise BadRequestError("Product is not active and cannot be ordered")
             if product["order_type"] == "WAITLIST":
-                raise BadRequestError(
-                    "This product is accepting waitlist entries, not orders."
-                )
+                raise BadRequestError("This product is accepting waitlist entries, not orders.")
 
             canonical_color = match_available_option(
                 selected_color, list(product["available_colors"]), "color"
@@ -147,11 +156,19 @@ class OrderService:
                 customer_last_name=customer.last_name,
                 customer_age=customer.age,
                 customer_phone=customer.phone,
+                delivery_number=customer.delivery_number,
                 delivery_address=customer.delivery_address,
                 status=OrderStatus.PENDING.value,
             )
 
-        return OrderResponse.model_validate(order)
+        response = OrderResponse.model_validate(order)
+        order_label = "preorder" if product["order_type"] == "PRE_ORDER" else "order"
+        await self.push_service.notify_admins(
+            conn,
+            title=f"New {order_label} received",
+            body=f"{product['name']} has a new {order_label}.",
+        )
+        return response
 
     async def list_orders(
         self,
@@ -277,9 +294,7 @@ class OrderService:
                 raise NotFoundError("Order not found")
         return OrderResponse.model_validate(updated)
 
-    async def delete_order(
-        self, conn: AsyncConnection[dict[str, Any]], order_id: UUID
-    ) -> None:
+    async def delete_order(self, conn: AsyncConnection[dict[str, Any]], order_id: UUID) -> None:
         """Admin-only order deletion; restores product stock if order was not cancelled."""
         async with conn.transaction():
             existing = await self.order_repo.get_by_id_for_update(conn, order_id)

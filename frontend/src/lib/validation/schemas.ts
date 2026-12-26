@@ -34,6 +34,7 @@ export const profileUpdateSchema = z.object({
 });
 
 export const authenticatedOrderSchema = z.object({
+  delivery_number: phoneSchema,
   delivery_address: z.string().trim().min(1, "Delivery address is required.").max(1000),
 });
 

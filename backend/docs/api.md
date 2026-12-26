@@ -95,7 +95,7 @@ fetch("/api/v1/auth/me", {
 Call `GET /api/v1/auth/me` on app initialization to verify the stored token and hydrate the current user profile (`id`, `role`, `first_name`, etc.).
 
 ### 5. Create an Authenticated Order
-Call `POST /api/v1/orders` with the Bearer token. Send only `product_id`, `quantity`, optional `selected_color`/`selected_size`, and `delivery_address`. Do **not** send name, age, phone, or prices—the backend reads customer identity from the account and computes `unit_price` and `total_price` on the server.
+Call `POST /api/v1/orders` with the Bearer token. Send `product_id`, `quantity`, optional `selected_color`/`selected_size`, `delivery_address`, and the optional `delivery_number` override. The backend reads customer identity from the account and computes `unit_price` and `total_price` on the server.
 
 ### 6. Create a Guest Order
 Call `POST /api/v1/orders/guest` without an `Authorization` header. Provide `product_id`, `quantity`, optional `selected_color`/`selected_size`, and a `customer` object (`first_name`, `last_name`, `age`, `phone`, `delivery_address`).
@@ -336,16 +336,29 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 
 #### `POST /api/v1/waitlist`
 - **Auth**: Public; an authenticated user's ID is attached when available.
-- **Request Body**: `product_id`, `first_name`, `last_name`, `phone`, optional `selected_color` and `selected_size`.
-- **Response `201`**: Waitlist entry confirmation.
-- **Business Rules**: Accepts only active `WAITLIST` products. It does not collect payment, require delivery details, or reserve stock.
+- **Request Body**: `product_id`, `first_name`, `last_name`, `phone` (the number to call for delivery), optional `selected_color`, `selected_size`, and browser `push_subscription` (`endpoint`, `keys.p256dh`, `keys.auth`).
+- **Response `201`**: Waitlist entry confirmation, including the effective `delivery_number`.
+- **Business Rules**: Accepts only active `WAITLIST` products. It does not collect payment, require a delivery address, or reserve stock. For signed-in users, a number different from their saved phone is stored as `delivery_number`; the response always includes the effective delivery number. A supplied push subscription is associated with the effective phone for availability notifications.
 - **Errors**: `400` product is not a waitlist item or invalid variant, `404` product not found, `422`.
 
 #### `GET /api/v1/waitlist`
 - **Auth**: Required (`ADMIN`)
-- **Query Params**: `page`, `page_size`
+- **Query Params**: `product_id` (`UUID`), `page`, `page_size`
 - **Response `200`**: `PaginatedResponse[WaitlistEntryResponse]`
 - **Errors**: `401`, `403`.
+
+### Browser Push Notifications
+
+#### `GET /api/v1/notifications/push/public-key`
+- **Auth**: Public
+- **Response `200`**: `{"public_key": "<VAPID public key>"}` or `{"public_key": null}` when push is not configured.
+
+#### `POST /api/v1/notifications/push/subscriptions`
+- **Auth**: Required (`ADMIN`)
+- **Request Body**: Browser push subscription (`endpoint`, `keys.p256dh`, `keys.auth`).
+- **Response `204`**: Admin browser registered for alerts.
+- **Business Rules**: Admin subscriptions receive alerts for waitlist signups and guest/authenticated orders. Waitlist customers receive availability alerts only when they allow browser notifications and the product changes from `WAITLIST` to `ORDER` or `PRE_ORDER`.
+- **Errors**: `401`, `403`, `503` when VAPID settings are missing.
 
 ---
 
@@ -360,9 +373,11 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   "quantity": 2,
   "selected_color": "Black",
   "selected_size": "L",
+  "delivery_number": "+21620123456",
   "delivery_address": "24 Rue de Marseille, Tunis"
 }
 ```
+- `delivery_number` is optional for API compatibility; when omitted, the saved account phone is used. If it matches the saved phone, no override is stored.
 - **Response `201`**:
 ```json
 {
@@ -378,6 +393,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   "customer_last_name": "Ben Ali",
   "customer_age": 24,
   "customer_phone": "+21620123456",
+  "delivery_number": "+21620123456",
   "delivery_address": "24 Rue de Marseille, Tunis",
   "status": "PENDING",
   "order_type": "PRE_ORDER",
@@ -414,7 +430,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   }
 }
 ```
-- **Response `201`**: Same `OrderResponse` shape with `"user_id": null`.
+- **Response `201`**: Same `OrderResponse` shape with `"user_id": null`; the guest phone is also the delivery number.
 - **Errors**: `400`, `404`, `422`.
 
 #### `GET /api/v1/orders`

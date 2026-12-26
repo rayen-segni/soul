@@ -65,6 +65,7 @@ Stores authenticated and guest preorders along with an immutable customer snapsh
 | `customer_last_name` | `VARCHAR(100)` | `NOT NULL` | Snapshot last name |
 | `customer_age` | `INTEGER` | `NOT NULL CHECK (customer_age >= 13 AND customer_age <= 120)` | Snapshot age |
 | `customer_phone` | `VARCHAR(32)` | `NOT NULL` | Snapshot phone |
+| `delivery_number` | `VARCHAR(32)` | `NULL` | Alternate delivery phone; `NULL` means use `customer_phone` |
 | `delivery_address` | `TEXT` | `NOT NULL` | Delivery destination |
 | `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED'))` | Preorder status |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp |
@@ -72,7 +73,52 @@ Stores authenticated and guest preorders along with an immutable customer snapsh
 
 Indexes: `idx_orders_user_id`, `idx_orders_product_id`, `idx_orders_status`, `idx_orders_created_at`.
 
-### 4. `feedbacks`
+### 4. `waitlist_entries`
+
+Stores customer interest in waitlist products without reserving inventory. The delivery number uses `delivery_number` when an alternate was provided; otherwise it falls back to `phone`.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Entry identifier |
+| `product_id` | `UUID` | `NOT NULL REFERENCES products(id) ON DELETE CASCADE` | Waitlisted product |
+| `user_id` | `UUID` | `NULL REFERENCES users(id) ON DELETE SET NULL` | `NULL` for guests or deleted users |
+| `first_name` | `VARCHAR(100)` | `NOT NULL` | Signup first name |
+| `last_name` | `VARCHAR(100)` | `NOT NULL` | Signup last name |
+| `phone` | `VARCHAR(32)` | `NOT NULL` | Saved/contact phone snapshot |
+| `delivery_number` | `VARCHAR(32)` | `NULL` | Alternate delivery number |
+| `selected_color` | `VARCHAR(64)` | `NULL` | Requested color |
+| `selected_size` | `VARCHAR(32)` | `NULL` | Requested size |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp |
+
+Indexes: `idx_waitlist_entries_product_id`, `idx_waitlist_entries_created_at`.
+
+### 5. `push_subscriptions`
+
+Stores browser push endpoints for admins and waitlist customers. Admin endpoints are matched by user ID; guest/customer endpoints can be associated with multiple contact phones through `push_subscription_phones`.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Subscription identifier |
+| `user_id` | `UUID` | `NULL REFERENCES users(id) ON DELETE CASCADE` | Admin account when used for admin alerts |
+| `endpoint` | `VARCHAR(2048)` | `NOT NULL UNIQUE` | Browser push service URL |
+| `p256dh` | `VARCHAR(256)` | `NOT NULL` | Browser public encryption key |
+| `auth` | `VARCHAR(256)` | `NOT NULL` | Browser authentication secret |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Last refreshed subscription |
+
+### 6. `push_subscription_phones`
+
+Links a browser endpoint to each phone used for a waitlist signup. A composite primary key prevents duplicate links while allowing one browser to follow several waitlist entries.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `subscription_id` | `UUID` | `NOT NULL REFERENCES push_subscriptions(id) ON DELETE CASCADE` | Browser subscription |
+| `phone` | `VARCHAR(32)` | `NOT NULL` | Effective waitlist contact phone |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Link creation timestamp |
+
+Indexes: `idx_push_subscriptions_user_id`, `idx_push_subscription_phones_phone`.
+
+### 7. `feedbacks`
 
 Stores customer and anonymous feedback optionally linked to a user and/or product.
 
@@ -90,5 +136,5 @@ Indexes: `idx_feedbacks_user_id`, `idx_feedbacks_product_id`, `idx_feedbacks_rat
 
 ## Referential Integrity & Historical Preservation
 
-- **User Deletion (`ON DELETE SET NULL`)**: Deleting a user sets `user_id = NULL` on their historical `orders` and `feedbacks`. Because `orders` stores the customer snapshot (`customer_first_name`, `customer_last_name`, `customer_age`, `customer_phone`, `delivery_address`), historical preorders remain intact and auditable.
+- **User Deletion (`ON DELETE SET NULL`)**: Deleting a user sets `user_id = NULL` on their historical `orders`, `waitlist_entries`, and `feedbacks`. Because orders and waitlist entries retain contact snapshots and the effective delivery number, historical records remain intact and auditable.
 - **Product Deletion (`ON DELETE RESTRICT` on `orders`, `ON DELETE SET NULL` on `feedbacks`)**: Products referenced by existing orders cannot be hard-deleted (API returns `409 Conflict`). Administrators deactivate such products by setting `is_active = false`.

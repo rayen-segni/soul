@@ -34,6 +34,7 @@ async def test_authenticated_order_creation_and_snapshot_immutability(
     assert order["customer_last_name"] == regular_user["last_name"]
     assert order["customer_age"] == regular_user["age"]
     assert order["customer_phone"] == regular_user["phone"]
+    assert order["delivery_number"] == regular_user["phone"]
     assert order["selected_color"] == "Black"
     assert order["selected_size"] == "L"
     assert Decimal(order["unit_price"]) == Decimal("149.50")
@@ -53,6 +54,31 @@ async def test_authenticated_order_creation_and_snapshot_immutability(
     fetched = (await client.get(f"/api/v1/orders/{order['id']}", headers=user_headers)).json()
     assert fetched["customer_first_name"] == "Amira"
     assert fetched["customer_phone"] == "+21699000002"
+    assert fetched["delivery_number"] == "+21699000002"
+
+
+async def test_authenticated_order_stores_a_different_delivery_number(
+    client: httpx.AsyncClient,
+    regular_user: dict[str, Any],
+    user_headers: dict[str, str],
+    sample_product: dict[str, Any],
+) -> None:
+    alternate_number = "+21625554444"
+    response = await client.post(
+        "/api/v1/orders",
+        headers=user_headers,
+        json={
+            "product_id": str(sample_product["id"]),
+            "quantity": 1,
+            "delivery_number": alternate_number,
+            "delivery_address": "Different delivery contact",
+        },
+    )
+
+    assert response.status_code == 201
+    order = response.json()
+    assert order["customer_phone"] == regular_user["phone"]
+    assert order["delivery_number"] == alternate_number
 
 
 async def test_guest_order_creation_and_protection(
@@ -80,6 +106,7 @@ async def test_guest_order_creation_and_protection(
     order = resp.json()
     assert order["user_id"] is None
     assert order["customer_first_name"] == "John"
+    assert order["delivery_number"] == "+21620555444"
     assert Decimal(order["total_price"]) == Decimal("448.50")
 
     # Guest cannot list or retrieve orders

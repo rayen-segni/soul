@@ -24,16 +24,18 @@
 
 ## Orders & Feedback
 
-- **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode order form (authenticated vs. guest) with Zod validation, duplicate-submit guard, and confirmation receipt; Order and Pre-Order retain the existing inventory-reserving flow.
-- **`WaitlistSignupModal` (`src/components/orders/WaitlistSignupModal.tsx`)**: Accessible contact and variant signup for waitlist products; records interest without pricing, delivery details, or inventory reservation.
+- **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode order form (authenticated vs. guest) with Zod validation, a prefilled editable delivery number, duplicate-submit guard, and confirmation receipt.
+- **`WaitlistSignupModal` (`src/components/orders/WaitlistSignupModal.tsx`)**: Accessible delivery-number and variant signup for waitlist products; records interest without pricing, delivery address, or inventory reservation.
 - **`FeedbackSection` (`src/components/feedback/FeedbackSection.tsx`)**: Reusable responsive feedback form and individual entry cards, rating filter, and accessible custom rating controls; supports anonymous/authenticated submissions and owner/admin edit and delete actions.
 
 ## Administration
 
 - **`AdminModal` (`src/features/admin/AdminModal.tsx`)**: Shared responsive dialog with Escape/backdrop handling, focus trapping and restoration, scroll locking, reduced-motion transitions, and submit-time close protection.
+- **`DeleteConfirmationModal` (`src/features/admin/DeleteConfirmationModal.tsx`)**: Reusable destructive-action confirmation dialog used before admin deletes.
 - **`ProductFormModal` (`src/features/admin/ProductFormModal.tsx`)** and **`UserFormModal` (`src/features/admin/UserFormModal.tsx`)**: Shared create/edit forms with schema-backed validation in `AdminDashboard`; user editing leaves the existing password undisclosed and only permits role changes for administrators.
+- **`ProductOrderTypeSelect` (`src/features/admin/ProductOrderTypeSelect.tsx`)**: Reusable, typed product-mode selector styled with the shared accessible `CustomSelect`.
 - **`OrderPrintPreview` (`src/features/admin/OrderPrintPreview.tsx`)** and **`OrderPrintTemplate` (`src/features/admin/OrderPrintTemplate.tsx`)**: Preview order packing sheets on-screen and print/export genuine A5 portrait PDFs through the browser print dialog. PDF filename is seeded from the order ID; select “Save as PDF” in the dialog to download.
-- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive management cards, includes waitlist signups, and provides server-backed product order mode and customization-opening controls.
+- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive management cards, filters orders and waitlist signups by product, and provides server-backed product order mode and customization-opening controls.
 - **`ToastNotification` (`src/components/ui/ToastNotification.tsx`)**: Accessible, responsive success/error toast with a dismiss control, longer error timeout, hover/focus pause, and reduced-motion support.
 
 ## UI Primitives (`src/components/ui/`)

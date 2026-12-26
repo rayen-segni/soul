@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -42,6 +42,24 @@ class Settings(BaseSettings):
 
     pictures_dir: Path = Field(default_factory=lambda: BACKEND_DIR / "pcitures")
     max_picture_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
+
+    web_push_vapid_public_key: str | None = None
+    web_push_vapid_private_key_file: Path | None = None
+    web_push_vapid_subject: str = "mailto:admin@example.com"
+
+    @model_validator(mode="after")
+    def validate_web_push_settings(self) -> Settings:
+        if bool(self.web_push_vapid_public_key) != bool(self.web_push_vapid_private_key_file):
+            raise ValueError(
+                "WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY_FILE "
+                "must be configured together"
+            )
+        if (
+            self.web_push_vapid_private_key_file is not None
+            and not self.web_push_vapid_private_key_file.is_file()
+        ):
+            raise ValueError("WEB_PUSH_VAPID_PRIVATE_KEY_FILE must point to an existing file")
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod

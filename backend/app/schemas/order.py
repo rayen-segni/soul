@@ -9,7 +9,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.common import OrderStatus
-from app.utils.validators import normalize_and_validate_phone, validate_non_empty_text
+from app.utils.validators import (
+    normalize_and_validate_phone,
+    validate_non_empty_text,
+)
 
 
 class AuthenticatedOrderCreateRequest(BaseModel):
@@ -21,6 +24,9 @@ class AuthenticatedOrderCreateRequest(BaseModel):
     quantity: int = Field(..., gt=0, examples=[2])
     selected_color: str | None = Field(default=None, max_length=64, examples=["Black"])
     selected_size: str | None = Field(default=None, max_length=32, examples=["L"])
+    delivery_number: str | None = Field(
+        default=None, min_length=8, max_length=32, examples=["+21620123456"]
+    )
     delivery_address: str = Field(
         ..., min_length=1, max_length=1000, examples=["24 Rue de Marseille, Tunis"]
     )
@@ -34,6 +40,11 @@ class AuthenticatedOrderCreateRequest(BaseModel):
     @classmethod
     def check_selected_size(cls, value: str | None) -> str | None:
         return validate_non_empty_text(value, "selected_size", 32) if value is not None else None
+
+    @field_validator("delivery_number")
+    @classmethod
+    def check_delivery_number(cls, value: str | None) -> str | None:
+        return normalize_and_validate_phone(value) if value is not None else None
 
     @field_validator("delivery_address")
     @classmethod
@@ -144,6 +155,7 @@ class OrderResponse(BaseModel):
     customer_last_name: str
     customer_age: int
     customer_phone: str
+    delivery_number: str
     delivery_address: str
     status: OrderStatus
     created_at: datetime

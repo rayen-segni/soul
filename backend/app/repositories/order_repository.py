@@ -11,7 +11,9 @@ from psycopg import AsyncConnection
 ORDER_COLUMNS = (
     "id, user_id, product_id, quantity, unit_price, total_price, "
     "selected_color, selected_size, customer_first_name, customer_last_name, "
-    "customer_age, customer_phone, delivery_address, status, created_at, updated_at"
+    "customer_age, customer_phone, "
+    "COALESCE(delivery_number, customer_phone) AS delivery_number, "
+    "delivery_address, status, created_at, updated_at"
 )
 
 ALLOWED_UPDATE_COLUMNS = {
@@ -40,6 +42,7 @@ class OrderRepository:
         customer_last_name: str,
         customer_age: int,
         customer_phone: str,
+        delivery_number: str | None,
         delivery_address: str,
         status: str = "PENDING",
     ) -> dict[str, Any]:
@@ -47,9 +50,9 @@ class OrderRepository:
             INSERT INTO orders (
                 user_id, product_id, quantity, unit_price, total_price,
                 selected_color, selected_size, customer_first_name, customer_last_name,
-                customer_age, customer_phone, delivery_address, status
+                customer_age, customer_phone, delivery_number, delivery_address, status
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {ORDER_COLUMNS};
         """
         async with conn.cursor() as cur:
@@ -67,6 +70,7 @@ class OrderRepository:
                     customer_last_name,
                     customer_age,
                     customer_phone,
+                    delivery_number,
                     delivery_address,
                     status,
                 ),

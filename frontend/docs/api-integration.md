@@ -24,14 +24,22 @@ This frontend communicates exclusively with the FastAPI backend documented in [.
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` (via `/api/session/*`) |
 | Products | `GET /products`, `GET /products/{id}`, `POST /products`, `PATCH /products/{id}`, `DELETE /products/{id}` |
 | Orders | `POST /orders` (authenticated), `POST /orders/guest` (guest), `GET /orders`, `GET /orders/{id}`, `PATCH /orders/{id}`, `DELETE /orders/{id}` |
+| Waitlist | `POST /waitlist` (guest or authenticated), `GET /waitlist` (admin) |
+| Notifications | `GET /notifications/push/public-key`, `POST /notifications/push/subscriptions` (admin) |
 | Users | `GET /users`, `POST /users`, `GET /users/{id}`, `PATCH /users/{id}`, `DELETE /users/{id}` |
 | Feedbacks | `GET /feedbacks`, `POST /feedbacks`, `PATCH /feedbacks/{id}`, `DELETE /feedbacks/{id}` |
 
 ## Authenticated vs. Guest Preorder Flows
 
-- **Authenticated (`POST /api/v1/orders`)**: Only `product_id`, `quantity`, `selected_color`, `selected_size`, and `delivery_address` are submitted. The backend derives customer identity from the Bearer token.
-- **Guest (`POST /api/v1/orders/guest`)**: Sends `customer` (`first_name`, `last_name`, `age`, `phone`, `delivery_address`) alongside the product selection. No account is required.
+- **Authenticated (`POST /api/v1/orders`)**: Sends the delivery phone (prefilled from the account), delivery address, and product selection. The backend keeps the saved phone as the customer snapshot and stores a separate `delivery_number` only when it differs.
+- **Guest (`POST /api/v1/orders/guest`)**: Sends `customer` (`first_name`, `last_name`, `age`, `phone`, `delivery_address`) alongside the product selection. The guest phone is used as the delivery number; no account is required.
 - Both flows prevent accidental double submission via React `submitting` state and display server-computed `unit_price` and `total_price` on confirmation.
+
+## Browser Push Notifications
+
+Waitlist signup asks for browser notification permission and stores a granted subscription with the effective contact phone. If permission is denied or push is unavailable, visitors can still join without notifications. When a waitlisted product changes to `ORDER` or `PRE_ORDER`, subscribed browsers receive a push alert, including when the site is closed. Admins enable alerts per device from the Admin Dashboard; subscribed admin browsers are notified about waitlist signups and submitted orders.
+
+Push requires HTTPS (except localhost), VAPID keys configured on the backend, and browser permission. iOS users need to install the site to their Home Screen first.
 
 ## Feedback Filtering Note
 

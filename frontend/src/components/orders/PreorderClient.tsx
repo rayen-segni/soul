@@ -45,7 +45,10 @@ export function PreorderClient({
       ? initialSize
       : product.available_sizes[0] ?? null;
 
-  // Authenticated mode only asks for delivery address
+  // Authenticated mode uses saved contact details and asks for delivery details.
+  const [authDeliveryNumber, setAuthDeliveryNumber] = useState(
+    user?.phone ?? "",
+  );
   const [authDeliveryAddress, setAuthDeliveryAddress] = useState(
     user?.home_address ?? "",
   );
@@ -86,6 +89,7 @@ export function PreorderClient({
 
     if (user) {
       const parsed = authenticatedOrderSchema.safeParse({
+        delivery_number: authDeliveryNumber,
         delivery_address: authDeliveryAddress,
       });
       if (!parsed.success) {
@@ -100,6 +104,7 @@ export function PreorderClient({
           quantity: safeQuantity,
           selected_color: selectedColor,
           selected_size: selectedSize,
+          delivery_number: parsed.data.delivery_number,
           delivery_address: parsed.data.delivery_address,
         });
         setConfirmedOrder(order);
@@ -204,9 +209,14 @@ export function PreorderClient({
               Customer
             </dt>
             <dd className="mt-1 text-graphite">
-              {confirmedOrder.customer_first_name} {confirmedOrder.customer_last_name} (
-              {confirmedOrder.customer_phone})
+              {confirmedOrder.customer_first_name} {confirmedOrder.customer_last_name}
             </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] uppercase tracking-[0.1em] text-mushroom">
+              Delivery number
+            </dt>
+            <dd className="mt-1 text-graphite">{confirmedOrder.delivery_number}</dd>
           </div>
           <div>
             <dt className="text-[11px] uppercase tracking-[0.1em] text-mushroom">
@@ -269,7 +279,7 @@ export function PreorderClient({
             </h1>
             <p className="mt-1.5 text-sm text-muted">
               {user
-                ? "Your name, age, and phone number are taken automatically from your signed-in account."
+                ? "Your account details are saved automatically. Confirm the number we should call for delivery."
                 : `No account is required to place this ${isOrder ? "order" : "pre-order"}. Provide your contact details below.`}
             </p>
           </div>
@@ -294,6 +304,17 @@ export function PreorderClient({
                   </p>
                 </div>
               </div>
+
+              <Input
+                label="Delivery phone number"
+                name="delivery_number"
+                type="tel"
+                autoComplete="tel"
+                hint="Your saved phone is prefilled. Enter another number if delivery calls should go elsewhere."
+                value={authDeliveryNumber}
+                onChange={(e) => setAuthDeliveryNumber(e.target.value)}
+                required
+              />
 
               <Textarea
                 label="Delivery address"
@@ -338,11 +359,12 @@ export function PreorderClient({
                   required
                 />
                 <Input
-                  label="Phone number"
+                  label="Delivery phone number"
                   name="phone"
                   type="tel"
                   autoComplete="tel"
                   placeholder="+21620123456"
+                  hint="We’ll use this number to contact you about delivery."
                   value={guest.phone}
                   onChange={(e) => setGuest((g) => ({ ...g, phone: e.target.value }))}
                   required

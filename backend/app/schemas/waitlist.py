@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.notifications import PushSubscriptionRequest
 from app.utils.validators import normalize_and_validate_phone, validate_non_empty_text
 
 
@@ -21,6 +22,7 @@ class WaitlistEntryCreateRequest(BaseModel):
     phone: str = Field(..., min_length=8, max_length=32)
     selected_color: str | None = Field(default=None, max_length=64)
     selected_size: str | None = Field(default=None, max_length=32)
+    push_subscription: PushSubscriptionRequest | None = None
 
     @field_validator("first_name")
     @classmethod
@@ -61,6 +63,7 @@ class WaitlistEntryResponse(BaseModel):
     first_name: str
     last_name: str
     phone: str
+    delivery_number: str
     selected_color: str | None
     selected_size: str | None
     created_at: datetime

@@ -168,6 +168,7 @@ export interface AuthenticatedOrderCreateRequest {
   quantity: number;
   selected_color?: string | null;
   selected_size?: string | null;
+  delivery_number?: string;
   delivery_address: string;
 }
 
@@ -207,6 +208,7 @@ export interface OrderResponse {
   customer_last_name: string;
   customer_age: number;
   customer_phone: string;
+  delivery_number: string;
   delivery_address: string;
   status: OrderStatus;
   created_at: string;
@@ -225,6 +227,14 @@ export interface OrderQueryParams {
  * Waitlist
  * =========================== */
 
+export interface BrowserPushSubscription {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
 export interface WaitlistEntryCreateRequest {
   product_id: string;
   first_name: string;
@@ -232,6 +242,7 @@ export interface WaitlistEntryCreateRequest {
   phone: string;
   selected_color?: string | null;
   selected_size?: string | null;
+  push_subscription?: BrowserPushSubscription;
 }
 
 export interface WaitlistEntryResponse {
@@ -243,6 +254,7 @@ export interface WaitlistEntryResponse {
   first_name: string;
   last_name: string;
   phone: string;
+  delivery_number: string;
   selected_color: string | null;
   selected_size: string | null;
   created_at: string;

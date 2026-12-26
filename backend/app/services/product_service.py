@@ -21,14 +21,20 @@ from app.schemas.product import (
     ProductUpdateRequest,
     SortDirection,
 )
+from app.services.push_notification_service import PushNotificationService
 from app.utils.picture_storage import delete_product_picture_file, save_product_picture
 
 
 class ProductService:
     """Business logic for clothing products."""
 
-    def __init__(self, product_repository: ProductRepository | None = None) -> None:
+    def __init__(
+        self,
+        product_repository: ProductRepository | None = None,
+        push_notification_service: PushNotificationService | None = None,
+    ) -> None:
         self.product_repo = product_repository or ProductRepository()
+        self.push_service = push_notification_service or PushNotificationService()
 
     async def create_product(
         self, conn: AsyncConnection[dict[str, Any]], payload: ProductCreateRequest
@@ -116,11 +122,7 @@ class ProductService:
         )
         if product is None:
             raise NotFoundError("Product not found")
-        if (
-            not is_admin
-            and product["order_type"] == "WAITLIST"
-            and not product["is_customizable"]
-        ):
+        if not is_admin and product["order_type"] == "WAITLIST" and not product["is_customizable"]:
             raise NotFoundError("Product details are not open yet")
         return ProductResponse.model_validate(product)
 
@@ -145,9 +147,7 @@ class ProductService:
             "is_customizable",
         }
         clean_fields = {
-            k: v
-            for k, v in fields.items()
-            if not (k in non_null_required and v is None)
+            k: v for k, v in fields.items() if not (k in non_null_required and v is None)
         }
         if isinstance(clean_fields.get("order_type"), ProductOrderType):
             clean_fields["order_type"] = clean_fields["order_type"].value
@@ -166,13 +166,9 @@ class ProductService:
                 "customization_opens_at", existing["customization_opens_at"]
             )
             if not effective_customizable and effective_order_type != "WAITLIST":
-                raise BadRequestError(
-                    "Customization can only be disabled for waitlist products."
-                )
+                raise BadRequestError("Customization can only be disabled for waitlist products.")
             if not effective_customizable and effective_open_date is None:
-                raise BadRequestError(
-                    "An opening date is required when customization is disabled."
-                )
+                raise BadRequestError("An opening date is required when customization is disabled.")
 
             if "image_url" in clean_fields and pictures_dir is not None:
                 previous_image_url = existing.get("image_url")
@@ -187,6 +183,14 @@ class ProductService:
             and previous_image_url != updated.get("image_url")
         ):
             delete_product_picture_file(previous_image_url, pictures_dir)
+
+        if existing["order_type"] == "WAITLIST" and updated["order_type"] in {"ORDER", "PRE_ORDER"}:
+            await self.push_service.notify_waitlist_product_available(
+                conn,
+                product_id=product_id,
+                product_name=updated["name"],
+                order_type=updated["order_type"],
+            )
 
         return ProductResponse.model_validate(updated)
 

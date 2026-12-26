@@ -2,6 +2,7 @@ import { buildQueryString } from "@/lib/api/config";
 import { ApiError, isApiErrorPayload } from "@/lib/api/errors";
 import type {
   AuthenticatedOrderCreateRequest,
+  BrowserPushSubscription,
   FeedbackCreateRequest,
   FeedbackQueryParams,
   FeedbackResponse,
@@ -191,11 +192,29 @@ export const waitlistApi = {
       body: JSON.stringify(payload),
     });
   },
-  list(params?: { page?: number; page_size?: number }): Promise<PaginatedResponse<WaitlistEntryResponse>> {
+  list(params?: {
+    product_id?: string;
+    page?: number;
+    page_size?: number;
+  }): Promise<PaginatedResponse<WaitlistEntryResponse>> {
     const qs = buildQueryString(
       params as Record<string, string | number | boolean | null | undefined>,
     );
     return request<PaginatedResponse<WaitlistEntryResponse>>(`/api/proxy/waitlist${qs}`);
+  },
+};
+
+export const notificationsApi = {
+  getPushPublicKey(): Promise<{ public_key: string | null }> {
+    return request<{ public_key: string | null }>(
+      "/api/proxy/notifications/push/public-key",
+    );
+  },
+  registerPushSubscription(payload: BrowserPushSubscription): Promise<void> {
+    return request<void>("/api/proxy/notifications/push/subscriptions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };
 

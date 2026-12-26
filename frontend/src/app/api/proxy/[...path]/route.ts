@@ -8,6 +8,7 @@ const ALLOWED_RESOURCE_PREFIXES = new Set([
   "waitlist",
   "users",
   "feedbacks",
+  "notifications",
 ]);
 
 function isValidPathSegments(segments: string[]): boolean {

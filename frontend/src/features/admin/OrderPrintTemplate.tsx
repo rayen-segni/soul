@@ -55,7 +55,7 @@ export function OrderPrintTemplate({
             label="Name"
             value={`${order.customer_first_name} ${order.customer_last_name}`.trim()}
           />
-          <OrderField label="Phone" value={order.customer_phone} />
+          <OrderField label="Delivery number" value={order.delivery_number} />
           <div className="order-sheet-field order-sheet-address">
             <dt>Delivery address</dt>
             <dd>{order.delivery_address || "Not provided"}</dd>

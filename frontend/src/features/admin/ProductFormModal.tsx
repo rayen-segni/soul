@@ -5,7 +5,8 @@ import Image from "next/image";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Textarea } from "@/components/ui/Field";
+import { Input, Textarea } from "@/components/ui/Field";
+import { ProductOrderTypeSelect } from "@/features/admin/ProductOrderTypeSelect";
 import type { ProductOrderType } from "@/types/api";
 
 export interface ProductFormValues {
@@ -142,18 +143,9 @@ export function ProductFormModal({
           onChange={(event) => onChange("quantity", event.target.value)}
           required
         />
-        <Select
-          label="Order type"
-          name="order_type"
+        <ProductOrderTypeSelect
           value={form.order_type}
-          onChange={(event) =>
-            onChange("order_type", event.target.value as ProductOrderType)
-          }
-          options={[
-            { value: "PRE_ORDER", label: "Pre-Order" },
-            { value: "WAITLIST", label: "Waitlist" },
-            { value: "ORDER", label: "Order" },
-          ]}
+          onValueChange={(value) => onChange("order_type", value)}
         />
         {form.order_type === "WAITLIST" ? (
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-graphite">

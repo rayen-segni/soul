@@ -277,17 +277,75 @@ async def test_waitlist_signup_does_not_reserve_stock_and_is_admin_only(
     assert signup.status_code == 201
     entry = signup.json()
     assert entry["product_name"] == "Waitlist Tee"
+    assert entry["delivery_number"] == "+21699000002"
     assert entry["selected_color"] == "Black"
     assert entry["selected_size"] == "M"
     assert (await client.get(f"/api/v1/products/{product['id']}", headers=admin_headers)).json()[
         "quantity"
     ] == 3
 
+    alternate_number = "+21625550000"
+    alternate_signup = await client.post(
+        "/api/v1/waitlist",
+        headers=user_headers,
+        json={
+            "product_id": product["id"],
+            "first_name": "Amira",
+            "last_name": "Trabelsi",
+            "phone": alternate_number,
+        },
+    )
+    assert alternate_signup.status_code == 201
+    assert alternate_signup.json()["phone"] == "+21699000002"
+    assert alternate_signup.json()["delivery_number"] == alternate_number
+
+    other_product_resp = await client.post(
+        "/api/v1/products",
+        headers=admin_headers,
+        json={
+            "reference": "SOUL-WAIT-003",
+            "name": "Waitlist Hoodie",
+            "unit_price": "95.00",
+            "quantity": 2,
+            "available_colors": ["Sand"],
+            "available_sizes": ["L"],
+            "order_type": "WAITLIST",
+        },
+    )
+    other_product = other_product_resp.json()
+    other_signup = await client.post(
+        "/api/v1/waitlist",
+        headers=user_headers,
+        json={
+            "product_id": other_product["id"],
+            "first_name": "Amira",
+            "last_name": "Trabelsi",
+            "phone": "+21699000002",
+        },
+    )
+    assert other_signup.status_code == 201
+
     assert (await client.get("/api/v1/waitlist")).status_code == 401
     assert (await client.get("/api/v1/waitlist", headers=user_headers)).status_code == 403
+    filtered_entries = await client.get(
+        "/api/v1/waitlist",
+        headers=admin_headers,
+        params={"product_id": product["id"]},
+    )
+    assert filtered_entries.status_code == 200
+    assert filtered_entries.json()["total"] == 2
+    assert all(item["product_id"] == product["id"] for item in filtered_entries.json()["items"])
+
     admin_entries = await client.get("/api/v1/waitlist", headers=admin_headers)
     assert admin_entries.status_code == 200
-    assert admin_entries.json()["items"][0]["id"] == entry["id"]
+    assert admin_entries.json()["total"] == 3
+    assert {
+        item["id"] for item in admin_entries.json()["items"]
+    } == {
+        entry["id"],
+        alternate_signup.json()["id"],
+        other_signup.json()["id"],
+    }
 
 
 _MINIMAL_PNG = (

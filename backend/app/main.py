@@ -45,6 +45,10 @@ TAGS_METADATA = [
         "description": "Public customer signups and administrator-only waitlist entries.",
     },
     {
+        "name": "Notifications",
+        "description": "Browser push subscriptions and event notifications.",
+    },
+    {
         "name": "Feedbacks",
         "description": "Customer and anonymous feedback submissions and moderation.",
     },

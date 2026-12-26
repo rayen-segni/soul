@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 from psycopg import AsyncConnection
@@ -41,9 +42,12 @@ async def create_waitlist_entry(
     summary="List product waitlist entries (Admin only)",
 )
 async def list_waitlist_entries(
+    product_id: UUID | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=100, ge=1, le=100),
     _admin: dict[str, Any] = Depends(require_admin),
     conn: AsyncConnection[dict[str, Any]] = Depends(get_db_connection),
 ) -> PaginatedResponse[WaitlistEntryResponse]:
-    return await _waitlist_service.list_entries(conn, page=page, page_size=page_size)
+    return await _waitlist_service.list_entries(
+        conn, page=page, page_size=page_size, product_id=product_id
+    )
