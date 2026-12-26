@@ -30,8 +30,8 @@
   --color-status-warning-bg: #ede6d8;
 
   /* Typography */
-  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
-  --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
 
   /* Shape & Motion */
   --radius-sharp: 0px;
