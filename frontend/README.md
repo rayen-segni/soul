@@ -15,7 +15,9 @@ Production Next.js (App Router, TypeScript, Tailwind CSS) storefront, preorder f
 
 Product cards and product details share an image-based multi-angle viewer. Admins
 manage Front and Back images plus up to four optional views in the product form;
-image uploads are sent to the backend's multipart product-save endpoints.
+image uploads are sent to the backend's multipart product-save endpoints. The
+viewer offers orbit-style directional controls that cycle through those photos;
+it does not synthesize true 3D geometry or elevation views.
 
 ## Prerequisites
 

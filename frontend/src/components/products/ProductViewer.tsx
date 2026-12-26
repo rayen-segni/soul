@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import {
   PRODUCT_IMAGE_ANGLE_LABELS,
   type ProductMediaAsset,
@@ -27,16 +27,15 @@ export function ProductViewer({
   const [activeIndex, setActiveIndex] = useState(0);
   const selectedIndex = activeIndex % images.length;
   const active = images[selectedIndex];
-  const pointerStart = useRef<{ x: number; id: number } | null>(null);
-  const dragged = useRef(false);
-  const dragResetTimer = useRef<number | null>(null);
-  const previousView = images[(selectedIndex - 1 + images.length) % images.length];
-  const nextView = images[(selectedIndex + 1) % images.length];
+  const pointerStart = useRef<{ x: number; y: number; id: number } | null>(null);
+  const suppressClick = useRef(false);
+  const clickResetTimer = useRef<number | null>(null);
+  const verticalStep = Math.max(1, Math.ceil(images.length / 4));
 
-  if (!active || !previousView || !nextView) return null;
+  if (!active) return null;
 
   const changeIndex = (delta: number) => {
-    setActiveIndex((selectedIndex + delta + images.length) % images.length);
+    setActiveIndex((current) => (current + delta + images.length) % images.length);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -48,30 +47,59 @@ export function ProductViewer({
     ) {
       return;
     }
-    pointerStart.current = { x: event.clientX, id: event.pointerId };
+    pointerStart.current = {
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (!pointerStart.current || pointerStart.current.id !== event.pointerId) return;
-    const distance = event.clientX - pointerStart.current.x;
+    const deltaX = event.clientX - pointerStart.current.x;
+    const deltaY = event.clientY - pointerStart.current.y;
     pointerStart.current = null;
-    if (Math.abs(distance) < 40) return;
+    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 40) return;
 
-    dragged.current = true;
-    if (dragResetTimer.current !== null) {
-      window.clearTimeout(dragResetTimer.current);
+    suppressClick.current = true;
+    if (clickResetTimer.current !== null) {
+      window.clearTimeout(clickResetTimer.current);
     }
-    dragResetTimer.current = window.setTimeout(() => {
-      dragged.current = false;
-    }, 400);
-    changeIndex(distance < 0 ? 1 : -1);
+    clickResetTimer.current = window.setTimeout(() => {
+      suppressClick.current = false;
+      clickResetTimer.current = null;
+    }, 0);
+
+    if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+      changeIndex(deltaX < 0 ? 1 : -1);
+    } else {
+      changeIndex(deltaY < 0 ? verticalStep : -verticalStep);
+    }
+  };
+
+  const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!suppressClick.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick.current = false;
+    if (clickResetTimer.current !== null) {
+      window.clearTimeout(clickResetTimer.current);
+      clickResetTimer.current = null;
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const deltaByKey: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: verticalStep,
+      ArrowDown: -verticalStep,
+    };
+    const delta = deltaByKey[event.key];
+    if (delta === undefined) return;
     event.preventDefault();
-    changeIndex(event.key === "ArrowRight" ? 1 : -1);
+    changeIndex(delta);
   };
 
   const image = (
@@ -109,11 +137,13 @@ export function ProductViewer({
     <div className={cn("flex flex-col", compact ? "gap-2" : "gap-4")}>
       <div
         role="group"
-        aria-label={`${productName} image viewer. Use left and right arrow keys to change view.`}
+        aria-label={`${productName} image viewer. Use the arrow keys or orbit controls to cycle available images.`}
         tabIndex={0}
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onClickCapture={handleClickCapture}
+        onDragStart={(event) => event.preventDefault()}
         onPointerCancel={() => {
           pointerStart.current = null;
         }}
@@ -128,15 +158,7 @@ export function ProductViewer({
           <Link
             href={href}
             aria-label={`View ${productName} details`}
-            onClick={(event) => {
-              if (dragged.current) {
-                event.preventDefault();
-                dragged.current = false;
-                if (dragResetTimer.current !== null) {
-                  window.clearTimeout(dragResetTimer.current);
-                }
-              }
-            }}
+            draggable={false}
             className="absolute inset-0 cursor-grab active:cursor-grabbing"
           >
             {image}
@@ -147,22 +169,51 @@ export function ProductViewer({
 
         {images.length > 1 && (
           <>
-            <button
-              type="button"
-              aria-label={`Show ${PRODUCT_IMAGE_ANGLE_LABELS[previousView.angle]} view`}
-              onClick={() => changeIndex(-1)}
-              className="absolute left-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-cloud/90 text-graphite shadow-sm transition-opacity hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:left-3"
+            <div
+              role="group"
+              aria-label="Orbit-style image controls"
+              className={cn(
+                "absolute bottom-3 right-3 z-20 grid aspect-square grid-cols-3 grid-rows-3 place-items-center rounded-full border border-line bg-cloud/85 text-graphite shadow-sm backdrop-blur-sm",
+                compact ? "w-12" : "w-16",
+              )}
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={`Show ${PRODUCT_IMAGE_ANGLE_LABELS[nextView.angle]} view`}
-              onClick={() => changeIndex(1)}
-              className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-cloud/90 text-graphite shadow-sm transition-opacity hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:right-3"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                aria-label="Cycle forward through available views"
+                onClick={() => changeIndex(verticalStep)}
+                className="col-start-2 row-start-1 inline-flex h-full w-full items-center justify-center rounded-t-full hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy"
+              >
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Show previous available view"
+                onClick={() => changeIndex(-1)}
+                className="col-start-1 row-start-2 inline-flex h-full w-full items-center justify-center rounded-l-full hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <span
+                aria-hidden="true"
+                className="col-start-2 row-start-2 h-1.5 w-1.5 rounded-full bg-graphite/40"
+              />
+              <button
+                type="button"
+                aria-label="Show next available view"
+                onClick={() => changeIndex(1)}
+                className="col-start-3 row-start-2 inline-flex h-full w-full items-center justify-center rounded-r-full hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy"
+              >
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Cycle backward through available views"
+                onClick={() => changeIndex(-verticalStep)}
+                className="col-start-2 row-start-3 inline-flex h-full w-full items-center justify-center rounded-b-full hover:bg-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy"
+              >
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
             {compact ? (
               <div
                 className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-cloud/90 px-2.5 py-1.5"
@@ -183,7 +234,7 @@ export function ProductViewer({
                 ))}
               </div>
             ) : (
-              <span className="absolute bottom-3 right-3 z-10 rounded-full border border-line bg-cloud/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.08em] text-graphite">
+              <span className="absolute bottom-3 left-3 z-10 rounded-full border border-line bg-cloud/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.08em] text-graphite">
                 {PRODUCT_IMAGE_ANGLE_LABELS[active.angle]}
               </span>
             )}
