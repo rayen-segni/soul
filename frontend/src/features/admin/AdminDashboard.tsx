@@ -5,6 +5,7 @@ import Image from "next/image";
 import {
   CalendarDays,
   ClipboardList,
+  ContactRound,
   MapPin,
   MessageSquareText,
   Package,
@@ -26,6 +27,7 @@ import {
   ordersApi,
   productsApi,
   usersApi,
+  waitlistApi,
 } from "@/lib/api/client";
 import { formatApiErrorMessage } from "@/lib/api/errors";
 import {
@@ -59,9 +61,10 @@ import type {
   UserResponse,
   UserRole,
   UserUpdateRequest,
+  WaitlistEntryResponse,
 } from "@/types/api";
 
-type AdminTab = "products" | "orders" | "users" | "feedbacks";
+type AdminTab = "products" | "orders" | "users" | "feedbacks" | "waitlist";
 
 const ORDER_STATUSES: OrderStatus[] = [
   "PENDING",
@@ -104,6 +107,7 @@ export function AdminDashboard() {
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [users, setUsers] = useState<UserResponse[]>([]);
   const [feedbacks, setFeedbacks] = useState<FeedbackResponse[]>([]);
+  const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntryResponse[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -129,6 +133,9 @@ export function AdminDashboard() {
     available_sizes: "S, M, L, XL",
     description: "",
     is_active: true,
+    order_type: "PRE_ORDER",
+    is_customizable: true,
+    customization_opens_at: "",
   });
   const [existingPictureUrl, setExistingPictureUrl] = useState<string | null>(null);
   const [selectedPictureFile, setSelectedPictureFile] = useState<File | null>(null);
@@ -173,7 +180,7 @@ export function AdminDashboard() {
   const loadAll = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
     try {
-      const [prodRes, ordRes, usrRes, fbRes] = await Promise.all([
+      const [prodRes, ordRes, usrRes, fbRes, waitlistRes] = await Promise.all([
         productsApi.list({ include_inactive: true, page: 1, page_size: 100 }),
         ordersApi.list({
           status: (orderStatusFilter as OrderStatus) || undefined,
@@ -186,11 +193,13 @@ export function AdminDashboard() {
           page: 1,
           page_size: 100,
         }),
+        waitlistApi.list({ page: 1, page_size: 100 }),
       ]);
       setProducts(prodRes.items);
       setOrders(ordRes.items);
       setUsers(usrRes.items);
       setFeedbacks(fbRes.items);
+      setWaitlistEntries(waitlistRes.items);
     } catch (err) {
       notify("error", formatApiErrorMessage(err, "Unable to load admin data."));
     } finally {
@@ -224,6 +233,9 @@ export function AdminDashboard() {
       available_sizes: "S, M, L, XL",
       description: "",
       is_active: true,
+      order_type: "PRE_ORDER",
+      is_customizable: true,
+      customization_opens_at: "",
     });
     resetPictureState(null);
     setShowProductForm(true);
@@ -235,12 +247,15 @@ export function AdminDashboard() {
     setProductForm({
       reference: product.reference,
       name: product.name,
-      unit_price: product.unit_price,
+      unit_price: product.unit_price ?? "",
       quantity: String(product.quantity),
       available_colors: product.available_colors.join(", "),
       available_sizes: product.available_sizes.join(", "),
       description: product.description ?? "",
       is_active: product.is_active,
+      order_type: product.order_type,
+      is_customizable: product.is_customizable,
+      customization_opens_at: product.customization_opens_at ?? "",
     });
     resetPictureState(product.image_url);
     setShowProductForm(true);
@@ -258,7 +273,13 @@ export function AdminDashboard() {
     field: K,
     value: ProductFormValues[K],
   ) => {
-    setProductForm((current) => ({ ...current, [field]: value }));
+    setProductForm((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "order_type" && value !== "WAITLIST"
+        ? { is_customizable: true, customization_opens_at: "" }
+        : {}),
+    }));
     setProductFormError(null);
   };
 
@@ -324,6 +345,9 @@ export function AdminDashboard() {
         .filter(Boolean),
       description: parsed.data.description?.trim() || null,
       is_active: parsed.data.is_active,
+      order_type: parsed.data.order_type,
+      is_customizable: parsed.data.is_customizable,
+      customization_opens_at: parsed.data.customization_opens_at || null,
     };
 
     setSavingProduct(true);
@@ -616,6 +640,12 @@ export function AdminDashboard() {
       count: feedbacks.length,
       icon: MessageSquareText,
     },
+    {
+      id: "waitlist",
+      label: "Waitlist",
+      count: waitlistEntries.length,
+      icon: ContactRound,
+    },
   ];
 
   return (
@@ -787,11 +817,13 @@ export function AdminDashboard() {
                               </span>
                             </div>
 
-                            <PriceDisplay
-                              amount={product.unit_price}
-                              tone="neutral"
-                              className="mt-3 block text-base font-semibold"
-                            />
+                            {product.unit_price !== null && (
+                              <PriceDisplay
+                                amount={product.unit_price}
+                                tone="neutral"
+                                className="mt-3 block text-base font-semibold"
+                              />
+                            )}
                           </div>
                         </div>
 
@@ -809,6 +841,20 @@ export function AdminDashboard() {
                               {product.quantity > 0
                                 ? `${product.quantity} in stock`
                                 : "Out of stock"}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Customer action
+                            </p>
+                            <p className="mt-1 text-xs font-medium text-graphite">
+                              {product.order_type === "PRE_ORDER"
+                                ? "Pre-Order"
+                                : product.order_type === "WAITLIST"
+                                  ? product.is_customizable
+                                    ? "Waitlist"
+                                    : `Waitlist · Opens ${product.customization_opens_at}`
+                                  : "Order"}
                             </p>
                           </div>
                           <div>
@@ -1326,6 +1372,84 @@ export function AdminDashboard() {
                           Delete feedback
                         </button>
                       </footer>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "waitlist" && (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2 border border-line bg-cloud p-4 sm:p-5">
+                <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                  Customer interest
+                </p>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="font-heading text-xl font-medium text-graphite">
+                    Product waitlist
+                  </h2>
+                  <span className="rounded-full bg-stone-light px-2 py-0.5 text-[10px] font-semibold tabular-nums text-graphite">
+                    {waitlistEntries.length}
+                  </span>
+                </div>
+                <p className="text-sm text-muted">
+                  Customer signups do not reserve inventory.
+                </p>
+              </div>
+
+              {waitlistEntries.length === 0 ? (
+                <EmptyState
+                  title="No waitlist entries yet"
+                  description="Customer signups for waitlist products will appear here."
+                  tone="neutral"
+                />
+              ) : (
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {waitlistEntries.map((entry) => (
+                    <article
+                      key={entry.id}
+                      className="rounded-md border border-line bg-cloud p-4 sm:p-5"
+                    >
+                      <header className="flex items-start justify-between gap-3 border-b border-line pb-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-light text-graphite">
+                            <ContactRound className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-semibold text-graphite">
+                              {entry.first_name} {entry.last_name}
+                            </h3>
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-muted">
+                              {entry.product_reference} · {entry.product_name}
+                            </p>
+                          </div>
+                        </div>
+                        <time
+                          dateTime={entry.created_at}
+                          className="shrink-0 text-xs text-muted"
+                        >
+                          {formatDate(entry.created_at)}
+                        </time>
+                      </header>
+                      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                            Phone
+                          </dt>
+                          <dd className="mt-1 text-graphite">{entry.phone}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                            Selection
+                          </dt>
+                          <dd className="mt-1 text-graphite">
+                            {[entry.selected_color, entry.selected_size]
+                              .filter(Boolean)
+                              .join(" · ") || "Not specified"}
+                          </dd>
+                        </div>
+                      </dl>
                     </article>
                   ))}
                 </div>

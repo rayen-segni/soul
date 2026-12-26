@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -14,7 +15,27 @@ from app.core.exceptions import ConflictError
 
 PRODUCT_COLUMNS = (
     "id, reference, name, unit_price, quantity, available_colors, "
-    "available_sizes, description, image_url, is_active, created_at, updated_at"
+    "available_sizes, description, image_url, is_active, order_type, is_customizable, "
+    "customization_opens_at, created_at, updated_at"
+)
+PUBLIC_PRODUCT_COLUMNS = PRODUCT_COLUMNS.replace(
+    "unit_price,",
+    "CASE WHEN order_type = 'WAITLIST' THEN NULL ELSE unit_price END AS unit_price,",
+).replace(
+    "quantity,",
+    "CASE WHEN order_type = 'WAITLIST' THEN 0 ELSE quantity END AS quantity,",
+).replace(
+    "available_colors,",
+    "CASE WHEN order_type = 'WAITLIST' AND NOT is_customizable "
+    "THEN '[]'::jsonb ELSE available_colors END AS available_colors,",
+).replace(
+    "available_sizes,",
+    "CASE WHEN order_type = 'WAITLIST' AND NOT is_customizable "
+    "THEN '[]'::jsonb ELSE available_sizes END AS available_sizes,",
+).replace(
+    "description,",
+    "CASE WHEN order_type = 'WAITLIST' AND NOT is_customizable "
+    "THEN NULL ELSE description END AS description,",
 )
 
 ALLOWED_UPDATE_COLUMNS = {
@@ -27,6 +48,9 @@ ALLOWED_UPDATE_COLUMNS = {
     "description",
     "image_url",
     "is_active",
+    "order_type",
+    "is_customizable",
+    "customization_opens_at",
 }
 
 SORT_COLUMN_MAP = {
@@ -51,8 +75,10 @@ class ProductRepository:
         product_id: UUID,
         *,
         active_only: bool = False,
+        hide_waitlist_price: bool = False,
     ) -> dict[str, Any] | None:
-        query = f"SELECT {PRODUCT_COLUMNS} FROM products WHERE id = %s"
+        columns = PUBLIC_PRODUCT_COLUMNS if hide_waitlist_price else PRODUCT_COLUMNS
+        query = f"SELECT {columns} FROM products WHERE id = %s"
         if active_only:
             query += " AND is_active = TRUE"
         query += ";"
@@ -84,13 +110,17 @@ class ProductRepository:
         description: str | None,
         image_url: str | None = None,
         is_active: bool = True,
+        order_type: str = "PRE_ORDER",
+        is_customizable: bool = True,
+        customization_opens_at: date | None = None,
     ) -> dict[str, Any]:
         query = f"""
             INSERT INTO products (
                 reference, name, unit_price, quantity, available_colors,
-                available_sizes, description, image_url, is_active
+                available_sizes, description, image_url, is_active, order_type,
+                is_customizable, customization_opens_at
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {PRODUCT_COLUMNS};
         """
         try:
@@ -107,6 +137,9 @@ class ProductRepository:
                         description,
                         image_url,
                         is_active,
+                        order_type,
+                        is_customizable,
+                        customization_opens_at,
                     ),
                 )
                 row = await cur.fetchone()
@@ -126,6 +159,7 @@ class ProductRepository:
         color: str | None = None,
         size: str | None = None,
         include_inactive: bool = False,
+        hide_waitlist_price: bool = False,
         sort_by: str = "created_at",
         sort_order: str = "desc",
         limit: int = 20,
@@ -139,10 +173,20 @@ class ProductRepository:
 
         if search:
             pattern = f"%{search.strip()}%"
+            description_condition = "COALESCE(description, '') ILIKE %s"
+            if hide_waitlist_price:
+                description_condition = (
+                    "(order_type != 'WAITLIST' OR is_customizable) "
+                    "AND COALESCE(description, '') ILIKE %s"
+                )
             conditions.append(
-                "(name ILIKE %s OR reference ILIKE %s OR COALESCE(description, '') ILIKE %s)"
+                "(name ILIKE %s OR reference ILIKE %s OR "
+                f"({description_condition}))"
             )
             params.extend([pattern, pattern, pattern])
+
+        if hide_waitlist_price and (min_price is not None or max_price is not None):
+            conditions.append("order_type != 'WAITLIST'")
 
         if reference:
             conditions.append("LOWER(reference) = LOWER(%s)")
@@ -156,12 +200,17 @@ class ProductRepository:
             conditions.append("unit_price <= %s")
             params.append(max_price)
 
+        option_visibility = (
+            " AND (order_type != 'WAITLIST' OR is_customizable)"
+            if hide_waitlist_price
+            else ""
+        )
         if color:
             conditions.append(
                 "EXISTS ("
                 "SELECT 1 FROM jsonb_array_elements_text(available_colors) AS c "
                 "WHERE LOWER(c) = LOWER(%s)"
-                ")"
+                f"){option_visibility}"
             )
             params.append(color.strip())
 
@@ -170,12 +219,17 @@ class ProductRepository:
                 "EXISTS ("
                 "SELECT 1 FROM jsonb_array_elements_text(available_sizes) AS s "
                 "WHERE LOWER(s) = LOWER(%s)"
-                ")"
+                f"){option_visibility}"
             )
             params.append(size.strip())
 
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        order_col = SORT_COLUMN_MAP.get(sort_by, "created_at")
+        if hide_waitlist_price and sort_by == "unit_price":
+            order_col = "created_at"
+        elif hide_waitlist_price and sort_by == "quantity":
+            order_col = "CASE WHEN order_type = 'WAITLIST' THEN 0 ELSE quantity END"
+        else:
+            order_col = SORT_COLUMN_MAP.get(sort_by, "created_at")
         order_dir = SORT_DIRECTION_MAP.get(sort_order, "DESC")
 
         async with conn.cursor() as cur:
@@ -188,7 +242,7 @@ class ProductRepository:
 
             await cur.execute(
                 f"""
-                SELECT {PRODUCT_COLUMNS}
+                SELECT {PUBLIC_PRODUCT_COLUMNS if hide_waitlist_price else PRODUCT_COLUMNS}
                 FROM products
                 {where_clause}
                 ORDER BY {order_col} {order_dir}, id ASC

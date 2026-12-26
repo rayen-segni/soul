@@ -13,7 +13,7 @@ from psycopg import AsyncConnection
 
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.repositories.product_repository import ProductRepository
-from app.schemas.common import PaginatedResponse, UserRole
+from app.schemas.common import PaginatedResponse, ProductOrderType, UserRole
 from app.schemas.product import (
     ProductCreateRequest,
     ProductResponse,
@@ -45,6 +45,9 @@ class ProductService:
                 description=payload.description,
                 image_url=payload.image_url,
                 is_active=payload.is_active,
+                order_type=payload.order_type.value,
+                is_customizable=payload.is_customizable,
+                customization_opens_at=payload.customization_opens_at,
             )
         return ProductResponse.model_validate(product)
 
@@ -82,6 +85,7 @@ class ProductService:
             color=color,
             size=size,
             include_inactive=include_inactive,
+            hide_waitlist_price=not is_admin,
             sort_by=sort_by,
             sort_order=sort_order,
             limit=page_size,
@@ -104,9 +108,20 @@ class ProductService:
         current_user: dict[str, Any] | None,
     ) -> ProductResponse:
         is_admin = current_user is not None and current_user["role"] == UserRole.ADMIN.value
-        product = await self.product_repo.get_by_id(conn, product_id, active_only=not is_admin)
+        product = await self.product_repo.get_by_id(
+            conn,
+            product_id,
+            active_only=not is_admin,
+            hide_waitlist_price=not is_admin,
+        )
         if product is None:
             raise NotFoundError("Product not found")
+        if (
+            not is_admin
+            and product["order_type"] == "WAITLIST"
+            and not product["is_customizable"]
+        ):
+            raise NotFoundError("Product details are not open yet")
         return ProductResponse.model_validate(product)
 
     async def update_product(
@@ -126,19 +141,40 @@ class ProductService:
             "available_colors",
             "available_sizes",
             "is_active",
+            "order_type",
+            "is_customizable",
         }
         clean_fields = {
             k: v
             for k, v in fields.items()
             if not (k in non_null_required and v is None)
         }
+        if isinstance(clean_fields.get("order_type"), ProductOrderType):
+            clean_fields["order_type"] = clean_fields["order_type"].value
 
         previous_image_url: str | None = None
         async with conn.transaction():
+            existing = await self.product_repo.get_by_id_for_update(conn, product_id)
+            if existing is None:
+                raise NotFoundError("Product not found")
+
+            effective_order_type = clean_fields.get("order_type", existing["order_type"])
+            effective_customizable = clean_fields.get(
+                "is_customizable", existing["is_customizable"]
+            )
+            effective_open_date = clean_fields.get(
+                "customization_opens_at", existing["customization_opens_at"]
+            )
+            if not effective_customizable and effective_order_type != "WAITLIST":
+                raise BadRequestError(
+                    "Customization can only be disabled for waitlist products."
+                )
+            if not effective_customizable and effective_open_date is None:
+                raise BadRequestError(
+                    "An opening date is required when customization is disabled."
+                )
+
             if "image_url" in clean_fields and pictures_dir is not None:
-                existing = await self.product_repo.get_by_id(conn, product_id, active_only=False)
-                if existing is None:
-                    raise NotFoundError("Product not found")
                 previous_image_url = existing.get("image_url")
             updated = await self.product_repo.update(conn, product_id, clean_fields)
             if updated is None:

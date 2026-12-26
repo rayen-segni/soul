@@ -23,6 +23,14 @@ class OrderStatus(StrEnum):
     COMPLETED = "COMPLETED"
 
 
+class ProductOrderType(StrEnum):
+    """Available customer actions for a catalog product."""
+
+    PRE_ORDER = "PRE_ORDER"
+    WAITLIST = "WAITLIST"
+    ORDER = "ORDER"
+
+
 class PaginatedResponse[T](BaseModel):
     """Standard paginated collection envelope."""
 

@@ -7,11 +7,11 @@
 
 ## Product Components
 
-- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, site brand, product name/price/available sizes, an unavailable state, a visit-only favorite toggle, a check-mark shortcut into the existing preorder form, and a shirt-icon Customize link to product options.
+- **`ProductCard` (`src/components/products/ProductCard.tsx`)**: Reusable white fashion card with 4:5 imagery, product-mode-aware pricing and actions, a visit-only favorite toggle, waitlist signup, and a scheduled opening label for hidden waitlist products.
 - **`ProductGallery` (`src/components/products/ProductGallery.tsx`)**: Primary 4:5 product image viewer; shows a keyboard-accessible thumbnail strip when multiple product images are provided.
 - **`ProductCatalogClient` (`src/components/products/ProductCatalogClient.tsx`)**: Connects staged search, reference, color, size, min/max price, sorting, and pagination directly to `/api/proxy/products`. Active filters appear as individually removable chips.
 - **`ProductFilterDialog` (`src/components/products/ProductFilterDialog.tsx`)**: Responsive, keyboard-accessible filter sheet with staged price, color, size, and reference controls; Escape and backdrop close it, and Apply sends the selected filters together.
-- **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Presents the product gallery beside a refined product panel, coordinating color/size selection, a stock-capped quantity picker, `SizeRecommendationTool`, and navigation to `/preorder`.
+- **`ProductDetailClient` (`src/components/products/ProductDetailClient.tsx`)**: Presents the product gallery beside a refined product panel, coordinating color/size selection, stock-capped ordering for Pre-Order/Order products, waitlist signup, and `SizeRecommendationTool`. Hidden waitlist products are blocked from detail routes.
 
 ## Size Recommendation Tool
 
@@ -24,7 +24,8 @@
 
 ## Orders & Feedback
 
-- **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode preorder form (authenticated vs. guest) with Zod validation, duplicate-submit guard, and confirmation receipt.
+- **`PreorderClient` (`src/components/orders/PreorderClient.tsx`)**: Dual-mode order form (authenticated vs. guest) with Zod validation, duplicate-submit guard, and confirmation receipt; Order and Pre-Order retain the existing inventory-reserving flow.
+- **`WaitlistSignupModal` (`src/components/orders/WaitlistSignupModal.tsx`)**: Accessible contact and variant signup for waitlist products; records interest without pricing, delivery details, or inventory reservation.
 - **`FeedbackSection` (`src/components/feedback/FeedbackSection.tsx`)**: Reusable responsive feedback form and individual entry cards, rating filter, and accessible custom rating controls; supports anonymous/authenticated submissions and owner/admin edit and delete actions.
 
 ## Administration
@@ -32,7 +33,7 @@
 - **`AdminModal` (`src/features/admin/AdminModal.tsx`)**: Shared responsive dialog with Escape/backdrop handling, focus trapping and restoration, scroll locking, reduced-motion transitions, and submit-time close protection.
 - **`ProductFormModal` (`src/features/admin/ProductFormModal.tsx`)** and **`UserFormModal` (`src/features/admin/UserFormModal.tsx`)**: Shared create/edit forms with schema-backed validation in `AdminDashboard`; user editing leaves the existing password undisclosed and only permits role changes for administrators.
 - **`OrderPrintPreview` (`src/features/admin/OrderPrintPreview.tsx`)** and **`OrderPrintTemplate` (`src/features/admin/OrderPrintTemplate.tsx`)**: Preview order packing sheets on-screen and print/export genuine A5 portrait PDFs through the browser print dialog. PDF filename is seeded from the order ID; select “Save as PDF” in the dialog to download.
-- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive product, user, and feedback cards, plus the neutral `CustomSelect` treatment for order status filtering, user roles, and server-confirmed order status updates.
+- **`AdminDashboard` (`src/features/admin/AdminDashboard.tsx`)**: Uses responsive management cards, includes waitlist signups, and provides server-backed product order mode and customization-opening controls.
 - **`ToastNotification` (`src/components/ui/ToastNotification.tsx`)**: Accessible, responsive success/error toast with a dismiss control, longer error timeout, hover/focus pause, and reduced-motion support.
 
 ## UI Primitives (`src/components/ui/`)

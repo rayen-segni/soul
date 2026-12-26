@@ -18,7 +18,7 @@ interface ProductPageProps {
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { productId } = await params;
   try {
-    const product = await fetchPublicProduct(productId, 60);
+    const product = await fetchPublicProduct(productId, false);
     const image = getProductImage(product);
     const description =
       product.description ??
@@ -48,7 +48,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
   let product;
   try {
-    product = await fetchPublicProduct(productId, 30);
+    product = await fetchPublicProduct(productId, false);
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 422)) {
       notFound();
@@ -77,16 +77,22 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     sku: product.reference,
     description: product.description ?? undefined,
     image: absoluteImageUrl,
-    offers: {
-      "@type": "Offer",
-      url: `${siteConfig.url.replace(/\/+$/, "")}/products/${product.id}`,
-      priceCurrency: siteConfig.currencyCode,
-      price: product.unit_price,
-      availability:
-        product.is_active && product.quantity > 0
-          ? "https://schema.org/PreOrder"
-          : "https://schema.org/OutOfStock",
-    },
+    ...(product.order_type !== "WAITLIST" && product.unit_price !== null
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: `${siteConfig.url.replace(/\/+$/, "")}/products/${product.id}`,
+            priceCurrency: siteConfig.currencyCode,
+            price: product.unit_price,
+            availability:
+              product.is_active && product.quantity > 0
+                ? product.order_type === "ORDER"
+                  ? "https://schema.org/InStock"
+                  : "https://schema.org/PreOrder"
+                : "https://schema.org/OutOfStock",
+          },
+        }
+      : {}),
   };
 
   return (

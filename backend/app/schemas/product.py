@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.schemas.common import ProductOrderType
 from app.utils.picture_storage import is_valid_image_url
 from app.utils.validators import normalize_string_list, validate_non_empty_text
 
@@ -35,6 +36,18 @@ class ProductCreateRequest(BaseModel):
         examples=["/pcitures/0123456789abcdef0123456789abcdef.jpg"],
     )
     is_active: bool = Field(default=True)
+    order_type: ProductOrderType = ProductOrderType.PRE_ORDER
+    is_customizable: bool = True
+    customization_opens_at: date | None = None
+
+    @model_validator(mode="after")
+    def validate_customization(self) -> ProductCreateRequest:
+        if not self.is_customizable:
+            if self.order_type != ProductOrderType.WAITLIST:
+                raise ValueError("Only waitlist products can have customization disabled.")
+            if self.customization_opens_at is None:
+                raise ValueError("An opening date is required when customization is disabled.")
+        return self
 
     @field_validator("reference")
     @classmethod
@@ -93,6 +106,9 @@ class ProductUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     image_url: str | None = Field(default=None, max_length=512)
     is_active: bool | None = Field(default=None)
+    order_type: ProductOrderType | None = None
+    is_customizable: bool | None = None
+    customization_opens_at: date | None = None
 
     @field_validator("reference")
     @classmethod
@@ -137,13 +153,16 @@ class ProductResponse(BaseModel):
     id: UUID
     reference: str
     name: str
-    unit_price: Decimal
+    unit_price: Decimal | None
     quantity: int
     available_colors: list[str]
     available_sizes: list[str]
     description: str | None
     image_url: str | None = None
     is_active: bool
+    order_type: ProductOrderType
+    is_customizable: bool
+    customization_opens_at: date | None
     created_at: datetime
     updated_at: datetime
 

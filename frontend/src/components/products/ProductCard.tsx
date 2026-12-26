@@ -3,27 +3,44 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Heart, Shirt } from "lucide-react";
+import { BellPlus, Check, Heart, Shirt } from "lucide-react";
 import { getProductImage } from "@/config/media";
 import { siteConfig } from "@/config/site";
+import { WaitlistSignupModal } from "@/components/orders/WaitlistSignupModal";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
+import { formatDate } from "@/lib/utils/format";
 import type { ProductResponse } from "@/types/api";
 
 export function ProductCard({ product }: { product: ProductResponse }) {
   const image = getProductImage(product);
-  const available = product.is_active && product.quantity > 0;
+  const isWaitlist = product.order_type === "WAITLIST";
+  const canInspect = !isWaitlist || product.is_customizable;
+  const available = product.is_active && (isWaitlist || product.quantity > 0);
   const [favorite, setFavorite] = useState(false);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const detailUrl = `/products/${product.id}`;
   const preorderUrl = `/preorder?product_id=${encodeURIComponent(product.id)}`;
+  const orderLabel = product.order_type === "ORDER" ? "order" : "preorder";
 
   return (
     <article className="group flex h-full flex-col rounded-2xl bg-white p-[14px] shadow-[0_4px_18px_rgba(17,17,17,0.07)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(17,17,17,0.11)]">
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#F5F5F5]">
-        <Link
-          href={detailUrl}
-          aria-label={`View ${product.name} details`}
-          className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900"
-        >
+        {canInspect ? (
+          <Link
+            href={detailUrl}
+            aria-label={`View ${product.name} details`}
+            className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900"
+          >
+            <Image
+              src={image.src}
+              alt={image.alt}
+              fill
+              unoptimized
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            />
+          </Link>
+        ) : (
           <Image
             src={image.src}
             alt={image.alt}
@@ -32,9 +49,13 @@ export function ProductCard({ product }: { product: ProductResponse }) {
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           />
-        </Link>
+        )}
 
-        {!available && (
+        {isWaitlist && product.is_active ? (
+          <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-2.5 py-[3px] text-[11px] text-[#404040]">
+            Waitlist
+          </span>
+        ) : !available && (
           <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-2.5 py-[3px] text-[11px] text-[#404040]">
             Unavailable
           </span>
@@ -70,21 +91,27 @@ export function ProductCard({ product }: { product: ProductResponse }) {
           {siteConfig.name}
         </p>
         <h3 className="mt-1 font-sans text-[19px] font-bold leading-snug text-[#111111]">
-          <Link
-            href={detailUrl}
-            className="rounded-xs transition-colors hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-          >
-            {product.name}
-          </Link>
+          {canInspect ? (
+            <Link
+              href={detailUrl}
+              className="rounded-xs transition-colors hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+            >
+              {product.name}
+            </Link>
+          ) : (
+            product.name
+          )}
         </h3>
 
-        <div className="mt-2">
-          <PriceDisplay
-            amount={product.unit_price}
-            tone="neutral"
-            className="text-[15px] font-medium text-[#1A1A1A]"
-          />
-        </div>
+        {!isWaitlist && product.unit_price !== null && (
+          <div className="mt-2">
+            <PriceDisplay
+              amount={product.unit_price}
+              tone="neutral"
+              className="text-[15px] font-medium text-[#1A1A1A]"
+            />
+          </div>
+        )}
 
         {product.available_sizes.length > 0 && (
           <p className="mt-1.5 text-xs text-[#737373]">
@@ -93,11 +120,21 @@ export function ProductCard({ product }: { product: ProductResponse }) {
         )}
 
         <div className="mt-auto flex gap-2 pt-3">
-          {available ? (
+          {isWaitlist && product.is_active ? (
+            <button
+              type="button"
+              onClick={() => setWaitlistOpen(true)}
+              aria-label={`Join waitlist for ${product.name}`}
+              title="Join waitlist"
+              className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#E0E0E0] bg-white text-[#1A1A1A] transition-colors hover:bg-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+            >
+              <BellPlus className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          ) : available ? (
             <Link
               href={preorderUrl}
-              aria-label={`Start preorder for ${product.name}`}
-              title="Start preorder"
+              aria-label={`Start ${orderLabel} for ${product.name}`}
+              title={`Start ${orderLabel}`}
               className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-[#E0E0E0] bg-white text-[#1A1A1A] transition-colors hover:bg-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
             >
               <Check className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -113,7 +150,18 @@ export function ProductCard({ product }: { product: ProductResponse }) {
             </button>
           )}
 
-          {available ? (
+          {isWaitlist && !product.is_customizable ? (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-[38px] flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-[#E0E0E0] bg-[#F5F5F5] px-3 text-[13px] font-medium text-neutral-500"
+            >
+              <Shirt className="h-4 w-4" aria-hidden="true" />
+              {product.customization_opens_at
+                ? `Opens ${formatDate(`${product.customization_opens_at}T00:00:00`)}`
+                : "Opening soon"}
+            </button>
+          ) : available ? (
             <Link
               href={detailUrl}
               className="inline-flex h-[38px] flex-1 items-center justify-center gap-2 rounded-lg border border-neutral-900 bg-neutral-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
@@ -133,6 +181,13 @@ export function ProductCard({ product }: { product: ProductResponse }) {
           )}
         </div>
       </div>
+      {isWaitlist && (
+        <WaitlistSignupModal
+          product={product}
+          open={waitlistOpen}
+          onClose={() => setWaitlistOpen(false)}
+        />
+      )}
     </article>
   );
 }

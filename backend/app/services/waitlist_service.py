@@ -1,0 +1,81 @@
+"""Waitlist signup and administration business logic."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from psycopg import AsyncConnection
+
+from app.core.exceptions import BadRequestError, NotFoundError
+from app.repositories.product_repository import ProductRepository
+from app.repositories.waitlist_repository import WaitlistRepository
+from app.schemas.common import PaginatedResponse
+from app.schemas.waitlist import WaitlistEntryCreateRequest, WaitlistEntryResponse
+from app.services.product_options import match_available_option
+
+
+class WaitlistService:
+    """Handle waitlist signups without reserving product inventory."""
+
+    def __init__(
+        self,
+        waitlist_repository: WaitlistRepository | None = None,
+        product_repository: ProductRepository | None = None,
+    ) -> None:
+        self.waitlist_repo = waitlist_repository or WaitlistRepository()
+        self.product_repo = product_repository or ProductRepository()
+
+    async def create_entry(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        payload: WaitlistEntryCreateRequest,
+        current_user: dict[str, Any] | None,
+    ) -> WaitlistEntryResponse:
+        async with conn.transaction():
+            product = await self.product_repo.get_by_id_for_update(conn, payload.product_id)
+            if product is None or not product["is_active"]:
+                raise NotFoundError("Product not found")
+            if product["order_type"] != "WAITLIST":
+                raise BadRequestError("This product is not accepting waitlist entries.")
+
+            selected_color = match_available_option(
+                payload.selected_color, list(product["available_colors"]), "color"
+            )
+            selected_size = match_available_option(
+                payload.selected_size, list(product["available_sizes"]), "size"
+            )
+            row = await self.waitlist_repo.create(
+                conn,
+                product_id=payload.product_id,
+                user_id=current_user["id"] if current_user else None,
+                first_name=payload.first_name,
+                last_name=payload.last_name,
+                phone=payload.phone,
+                selected_color=selected_color,
+                selected_size=selected_size,
+            )
+
+        row["product_name"] = product["name"]
+        row["product_reference"] = product["reference"]
+        return WaitlistEntryResponse.model_validate(row)
+
+    async def list_entries(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        *,
+        page: int,
+        page_size: int,
+    ) -> PaginatedResponse[WaitlistEntryResponse]:
+        rows, total = await self.waitlist_repo.list_entries(
+            conn,
+            limit=page_size,
+            offset=(page - 1) * page_size,
+        )
+        return PaginatedResponse(
+            items=[WaitlistEntryResponse.model_validate(row) for row in rows],
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=math.ceil(total / page_size) if total else 0,
+        )

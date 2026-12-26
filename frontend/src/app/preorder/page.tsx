@@ -67,6 +67,22 @@ export default async function PreorderPage({ searchParams }: PreorderPageProps) 
     );
   }
 
+  if (product.order_type === "WAITLIST") {
+    return (
+      <div className="container-editorial py-16">
+        <EmptyState
+          title="This product is on the waitlist"
+          description="Waitlist products accept interest signups rather than orders. Join from the collection card."
+          action={
+            <Link href="/shop">
+              <Button size="sm">Return to collection</Button>
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
   const quantity = Number.parseInt(params.quantity ?? "1", 10);
 
   return (

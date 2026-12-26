@@ -157,6 +157,139 @@ async def test_invalid_product_data_rejected(
     assert bad_url_resp.status_code == 422
 
 
+async def test_waitlist_products_hide_price_and_customization_until_open(
+    client: httpx.AsyncClient,
+    admin_headers: dict[str, str],
+    user_headers: dict[str, str],
+) -> None:
+    create_resp = await client.post(
+        "/api/v1/products",
+        headers=admin_headers,
+        json={
+            "reference": "SOUL-WAIT-001",
+            "name": "Coming Soon Jacket",
+            "unit_price": "250.00",
+            "quantity": 3,
+            "available_colors": ["Black"],
+            "available_sizes": ["M"],
+            "description": "Private description for unopened collection.",
+            "order_type": "WAITLIST",
+            "is_customizable": False,
+            "customization_opens_at": "2027-01-15",
+        },
+    )
+    assert create_resp.status_code == 201
+    product = create_resp.json()
+    assert product["order_type"] == "WAITLIST"
+    assert product["is_customizable"] is False
+    assert product["customization_opens_at"] == "2027-01-15"
+
+    public_list = await client.get("/api/v1/products")
+    waitlist_product = next(
+        item for item in public_list.json()["items"] if item["id"] == product["id"]
+    )
+    assert waitlist_product["unit_price"] is None
+    assert waitlist_product["quantity"] == 0
+    assert waitlist_product["description"] is None
+    assert waitlist_product["available_colors"] == []
+    assert waitlist_product["available_sizes"] == []
+    assert (await client.get(f"/api/v1/products/{product['id']}")).status_code == 404
+    assert (
+        await client.get("/api/v1/products", params={"search": "unopened collection"})
+    ).json()["total"] == 0
+    assert (
+        await client.get("/api/v1/products", params={"color": "Black"})
+    ).json()["total"] == 0
+    assert (
+        await client.get("/api/v1/products", params={"size": "M"})
+    ).json()["total"] == 0
+
+    admin_product = await client.get(
+        f"/api/v1/products/{product['id']}", headers=admin_headers
+    )
+    assert admin_product.status_code == 200
+    assert admin_product.json()["unit_price"] == "250.00"
+
+    invalid_product = await client.post(
+        "/api/v1/products",
+        headers=admin_headers,
+        json={
+            "reference": "SOUL-PRIVATE-002",
+            "name": "Invalid private product",
+            "unit_price": "50.00",
+            "quantity": 2,
+            "available_colors": ["Black"],
+            "available_sizes": ["M"],
+            "order_type": "ORDER",
+            "is_customizable": False,
+            "customization_opens_at": "2027-01-15",
+        },
+    )
+    assert invalid_product.status_code == 422
+
+    hidden_order = await client.post(
+        "/api/v1/orders",
+        headers=user_headers,
+        json={
+            "product_id": product["id"],
+            "quantity": 1,
+            "delivery_address": "Test address",
+        },
+    )
+    assert hidden_order.status_code == 400
+    assert (await client.get(f"/api/v1/products/{product['id']}", headers=admin_headers)).json()[
+        "quantity"
+    ] == 3
+
+
+async def test_waitlist_signup_does_not_reserve_stock_and_is_admin_only(
+    client: httpx.AsyncClient,
+    admin_headers: dict[str, str],
+    user_headers: dict[str, str],
+) -> None:
+    product_resp = await client.post(
+        "/api/v1/products",
+        headers=admin_headers,
+        json={
+            "reference": "SOUL-WAIT-002",
+            "name": "Waitlist Tee",
+            "unit_price": "70.00",
+            "quantity": 3,
+            "available_colors": ["Black"],
+            "available_sizes": ["S", "M"],
+            "order_type": "WAITLIST",
+        },
+    )
+    product = product_resp.json()
+
+    signup = await client.post(
+        "/api/v1/waitlist",
+        headers=user_headers,
+        json={
+            "product_id": product["id"],
+            "first_name": "Amira",
+            "last_name": "Trabelsi",
+            "phone": "+21699000002",
+            "selected_color": "black",
+            "selected_size": "m",
+        },
+    )
+    assert signup.status_code == 201
+    entry = signup.json()
+    assert entry["product_name"] == "Waitlist Tee"
+    assert entry["selected_color"] == "Black"
+    assert entry["selected_size"] == "M"
+    assert (await client.get(f"/api/v1/products/{product['id']}", headers=admin_headers)).json()[
+        "quantity"
+    ] == 3
+
+    assert (await client.get("/api/v1/waitlist")).status_code == 401
+    assert (await client.get("/api/v1/waitlist", headers=user_headers)).status_code == 403
+    admin_entries = await client.get("/api/v1/waitlist", headers=admin_headers)
+    assert admin_entries.status_code == 200
+    assert admin_entries.json()["items"][0]["id"] == entry["id"]
+
+
 _MINIMAL_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"

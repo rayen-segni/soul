@@ -275,11 +275,16 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   "available_colors": ["Black", "Sand", "Olive"],
   "available_sizes": ["S", "M", "L", "XL"],
   "description": "480gsm combed organic cotton oversized hoodie.",
-  "is_active": true
+  "is_active": true,
+  "order_type": "PRE_ORDER",
+  "is_customizable": true,
+  "customization_opens_at": null
 }
 ```
 - **Response `201`**: `ProductResponse`
-- **Errors**: `401`, `403`, `409` duplicate reference, `422` invalid price/quantity/lists.
+- **Order Types**: `PRE_ORDER` and `ORDER` use the existing order flow; `WAITLIST` accepts interest signups without reserving inventory or exposing price.
+- **Customization**: Only `WAITLIST` products may set `is_customizable` to `false`. A scheduled opening date is required in that state; the date is informational and the product stays hidden until an admin manually enables customization.
+- **Errors**: `401`, `403`, `409` duplicate reference, `422` invalid price/quantity/lists or customization settings.
 
 #### `GET /api/v1/products`
 - **Auth**: Public (`GUEST`, `USER`, `ADMIN`)
@@ -294,6 +299,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   - `sort_order`: `asc` | `desc`
   - `page`, `page_size`
 - **Response `200`**: `PaginatedResponse[ProductResponse]`
+- **Public Waitlist Data**: `unit_price` is `null` and inventory quantity is hidden for waitlist products. While customization is disabled, product details, description, color, and size options are hidden; the opening date remains visible on the catalog card.
 - **Errors**: `400` (`min_price > max_price`), `403` (`include_inactive=true` by non-admin).
 
 #### `GET /api/v1/products/{product_id}`
@@ -301,6 +307,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 - **Path Params**: `product_id` (`UUID`)
 - **Response `200`**: `ProductResponse`
 - **Error `404`**: Product not found or inactive for non-admin.
+- **Hidden Waitlist**: Public detail requests return `404` while a waitlist product's customization is disabled; administrators retain access.
 
 #### `PATCH /api/v1/products/{product_id}`
 - **Auth**: Required (`ADMIN`)
@@ -310,17 +317,35 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 {
   "unit_price": "159.00",
   "quantity": 35,
-  "is_active": true
+  "is_active": true,
+  "order_type": "WAITLIST",
+  "is_customizable": false,
+  "customization_opens_at": "2027-01-15"
 }
 ```
 - **Response `200`**: `ProductResponse`
-- **Errors**: `401`, `403`, `404`, `409`.
+- **Errors**: `400` invalid order/customization transition, `401`, `403`, `404`, `409`.
 
 #### `DELETE /api/v1/products/{product_id}`
 - **Auth**: Required (`ADMIN`)
 - **Path Params**: `product_id` (`UUID`)
 - **Response `204`**: Empty body.
 - **Errors**: `401`, `403`, `404`, `409` if product is referenced by existing orders (`"Cannot delete product with existing orders; deactivate it instead."`).
+
+### Waitlist
+
+#### `POST /api/v1/waitlist`
+- **Auth**: Public; an authenticated user's ID is attached when available.
+- **Request Body**: `product_id`, `first_name`, `last_name`, `phone`, optional `selected_color` and `selected_size`.
+- **Response `201`**: Waitlist entry confirmation.
+- **Business Rules**: Accepts only active `WAITLIST` products. It does not collect payment, require delivery details, or reserve stock.
+- **Errors**: `400` product is not a waitlist item or invalid variant, `404` product not found, `422`.
+
+#### `GET /api/v1/waitlist`
+- **Auth**: Required (`ADMIN`)
+- **Query Params**: `page`, `page_size`
+- **Response `200`**: `PaginatedResponse[WaitlistEntryResponse]`
+- **Errors**: `401`, `403`.
 
 ---
 
@@ -355,12 +380,21 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
   "customer_phone": "+21620123456",
   "delivery_address": "24 Rue de Marseille, Tunis",
   "status": "PENDING",
+  "order_type": "PRE_ORDER",
   "created_at": "2026-12-17T10:15:00Z",
   "updated_at": "2026-12-17T10:15:00Z"
 }
 ```
-- **Business Rules**: Uses row locking (`FOR UPDATE`), deducts stock atomically, snapshots user profile, computes `total_price` server-side.
+- **Business Rules**: Creates type `PRE_ORDER` by default. Uses row locking (`FOR UPDATE`), deducts stock atomically, snapshots user profile, and computes `total_price` server-side.
 - **Errors**: `400` (inactive, bad color/size, insufficient quantity), `401`, `404` product not found, `422`.
+
+#### `POST /api/v1/orders/admin`
+- **Auth**: Required (`ADMIN`)
+- **Purpose**: Create an order for a walk-in or guest customer using manually entered customer details.
+- **Request Body**: `product_id`, `quantity`, `order_type` (`PRE_ORDER` | `WAITLIST` | `ORDER`), optional `selected_color`/`selected_size`, and `customer` (`first_name`, `last_name`, `age`, `phone`, `delivery_address`).
+- **Response `201`**: `OrderResponse` with `"user_id": null`.
+- **Business Rules**: `WAITLIST` does not reserve stock. `PRE_ORDER` and `ORDER` reserve stock atomically and fail if inventory is insufficient. Pricing is calculated server-side.
+- **Errors**: `400`, `401`, `403`, `404`, `422`.
 
 #### `POST /api/v1/orders/guest`
 - **Auth**: Public (`GUEST`)
@@ -385,7 +419,7 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 
 #### `GET /api/v1/orders`
 - **Auth**: Required (`ADMIN` sees all orders; `USER` sees only their own orders)
-- **Query Params**: `status` (`PENDING`|`CONFIRMED`|`CANCELLED`|`COMPLETED`), `product_id` (`UUID`), `user_id` (`UUID`, `ADMIN` only), `page`, `page_size`
+- **Query Params**: `status` (`PENDING`|`CONFIRMED`|`CANCELLED`|`COMPLETED`), `order_type` (`PRE_ORDER`|`WAITLIST`|`ORDER`), `product_id` (`UUID`), `user_id` (`UUID`, `ADMIN` only), `page`, `page_size`
 - **Response `200`**: `PaginatedResponse[OrderResponse]`
 - **Errors**: `401`, `403` (non-admin filtering by another `user_id`).
 
@@ -402,11 +436,12 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 ```json
 {
   "status": "CONFIRMED",
+  "order_type": "ORDER",
   "delivery_address": "Updated Delivery Street, Tunis"
 }
 ```
 - **Response `200`**: `OrderResponse`
-- **Business Rules**: Administrators may change an order to any supported status. Transitioning to `CANCELLED` restores product stock; changing a `CANCELLED` order to another status reserves its stock again and fails if insufficient inventory is available.
+- **Business Rules**: Administrators may change an order's type and status. `WAITLIST` never reserves stock; `PRE_ORDER` and `ORDER` reserve stock unless cancelled. Changes that begin reserving stock require sufficient inventory; changes that stop reserving stock restore it.
 - **Errors**: `400`, `401`, `403`, `404`.
 
 #### `DELETE /api/v1/orders/{order_id}`

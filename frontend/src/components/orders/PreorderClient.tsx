@@ -63,13 +63,22 @@ export function PreorderClient({
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderResponse | null>(null);
 
-  const estimatedSubtotal = Number.parseFloat(product.unit_price) * safeQuantity;
+  const isWaitlist = product.order_type === "WAITLIST";
+  const isOrder = product.order_type === "ORDER";
+  const estimatedSubtotal =
+    product.unit_price === null
+      ? null
+      : Number.parseFloat(product.unit_price) * safeQuantity;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || confirmedOrder) return;
     setError(null);
 
+    if (isWaitlist) {
+      setError("Waitlist products do not accept orders.");
+      return;
+    }
     if (!product.is_active || product.quantity < safeQuantity) {
       setError("Insufficient available quantity for this preorder.");
       return;
@@ -125,18 +134,34 @@ export function PreorderClient({
     }
   };
 
+  if (isWaitlist) {
+    return (
+      <div className="mx-auto max-w-2xl border border-line bg-cloud p-6 sm:p-10">
+        <h1 className="font-heading text-2xl font-medium text-navy">
+          This product is on the waitlist.
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          Waitlist products do not accept orders or reserve inventory.
+        </p>
+        <Link href="/shop" className="mt-6 inline-flex">
+          <Button variant="secondary">Return to collection</Button>
+        </Link>
+      </div>
+    );
+  }
+
   if (confirmedOrder) {
     return (
       <div className="mx-auto max-w-2xl border border-line bg-cloud p-6 sm:p-10">
         <div className="flex items-center gap-3 text-success">
           <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />
           <p className="text-xs font-semibold uppercase tracking-[0.14em]">
-            Preorder submitted
+            {isOrder ? "Order request submitted" : "Pre-Order submitted"}
           </p>
         </div>
 
         <h1 className="mt-3 font-heading text-2xl font-medium text-navy sm:text-3xl">
-          Your preorder is recorded.
+          Your {isOrder ? "order request" : "pre-order"} is recorded.
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           No payment has been collected. Our team will handle confirmation according to this
@@ -231,15 +256,21 @@ export function PreorderClient({
         >
           <div className="border-b border-line pb-4">
             <p className="text-[11px] uppercase tracking-[0.14em] text-mushroom">
-              {user ? "Authenticated preorder" : "Guest preorder"}
+              {user
+                ? isOrder
+                  ? "Authenticated order"
+                  : "Authenticated pre-order"
+                : isOrder
+                  ? "Guest order"
+                  : "Guest pre-order"}
             </p>
             <h1 className="mt-1 font-heading text-2xl font-medium text-navy">
-              Confirm delivery details
+              {isOrder ? "Confirm order details" : "Confirm pre-order details"}
             </h1>
             <p className="mt-1.5 text-sm text-muted">
               {user
                 ? "Your name, age, and phone number are taken automatically from your signed-in account."
-                : "No account is required to place a preorder. Provide your contact details below."}
+                : `No account is required to place this ${isOrder ? "order" : "pre-order"}. Provide your contact details below.`}
             </p>
           </div>
 
@@ -350,7 +381,7 @@ export function PreorderClient({
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
           <InlineAlert tone="info">
-            Submitting this form places a <strong>preorder</strong>. Payment is not collected
+            Submitting this form places a <strong>{isOrder ? "order" : "pre-order"}</strong>. Payment is not collected
             online. Final unit and total prices are computed on the server.
           </InlineAlert>
 
@@ -361,7 +392,7 @@ export function PreorderClient({
             loading={submitting}
             disabled={!product.is_active || product.quantity < safeQuantity}
           >
-            Submit preorder
+            {isOrder ? "Submit order" : "Submit pre-order"}
           </Button>
         </form>
       </div>
@@ -394,7 +425,9 @@ export function PreorderClient({
                   {product.name}
                 </p>
               </div>
-              <PriceDisplay amount={product.unit_price} className="text-sm" />
+              {product.unit_price !== null && (
+                <PriceDisplay amount={product.unit_price} className="text-sm" />
+              )}
             </div>
           </div>
 
@@ -415,12 +448,14 @@ export function PreorderClient({
               <dt className="text-muted">Quantity</dt>
               <dd className="tabular-nums text-graphite">{safeQuantity}</dd>
             </div>
-            <div className="mt-2 flex justify-between border-t border-line pt-4 font-medium">
-              <dt className="text-graphite">Estimated total</dt>
-              <dd>
-                <PriceDisplay amount={estimatedSubtotal} className="text-base" />
-              </dd>
-            </div>
+            {estimatedSubtotal !== null && (
+              <div className="mt-2 flex justify-between border-t border-line pt-4 font-medium">
+                <dt className="text-graphite">Estimated total</dt>
+                <dd>
+                  <PriceDisplay amount={estimatedSubtotal} className="text-base" />
+                </dd>
+              </div>
+            )}
           </dl>
 
           <p className="mt-4 text-[11px] leading-relaxed text-muted">

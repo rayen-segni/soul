@@ -80,6 +80,8 @@ Apply the Alembic schema migrations to your PostgreSQL database:
 uv run alembic upgrade head
 ```
 
+Run migrations against the same `DATABASE_URL` used by the API before serving requests. The latest migration creates `waitlist_entries`; an `UndefinedTable` error on `/api/v1/waitlist` means that migration has not been applied to the database selected by the running API.
+
 Verify current migration revision:
 
 ```bash

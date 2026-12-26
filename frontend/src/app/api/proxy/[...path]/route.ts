@@ -5,6 +5,7 @@ import { clearSessionCookie, getSessionToken } from "@/lib/auth/session";
 const ALLOWED_RESOURCE_PREFIXES = new Set([
   "products",
   "orders",
+  "waitlist",
   "users",
   "feedbacks",
 ]);

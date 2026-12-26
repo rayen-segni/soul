@@ -41,6 +41,10 @@ TAGS_METADATA = [
         ),
     },
     {
+        "name": "Waitlist",
+        "description": "Public customer signups and administrator-only waitlist entries.",
+    },
+    {
         "name": "Feedbacks",
         "description": "Customer and anonymous feedback submissions and moderation.",
     },

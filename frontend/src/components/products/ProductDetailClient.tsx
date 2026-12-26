@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getProductGallery } from "@/config/media";
+import { WaitlistSignupModal } from "@/components/orders/WaitlistSignupModal";
 import { ProductGallery } from "@/components/products/ProductGallery";
 import { SizeRecommendationTool } from "@/components/products/SizeRecommendationTool";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +27,9 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
   );
   const [quantity, setQuantity] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
 
+  const isWaitlist = product.order_type === "WAITLIST";
   const isAvailable = product.is_active && product.quantity > 0;
 
   const handleDecrement = () => {
@@ -87,7 +90,9 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em]",
-                isAvailable
+                isWaitlist && product.is_active
+                  ? "border-line bg-stone-light text-graphite"
+                  : isAvailable
                   ? "border-line bg-stone-light text-graphite"
                   : "border-danger/20 bg-danger-bg text-danger",
               )}
@@ -96,10 +101,18 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
                 aria-hidden="true"
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  isAvailable ? "bg-graphite" : "bg-danger",
+                  isWaitlist && product.is_active || isAvailable
+                    ? "bg-graphite"
+                    : "bg-danger",
                 )}
               />
-              {isAvailable ? "Preorder" : "Unavailable"}
+              {isWaitlist && product.is_active
+                ? "Waitlist"
+                : isAvailable
+                  ? product.order_type === "ORDER"
+                    ? "Order"
+                    : "Pre-Order"
+                  : "Unavailable"}
             </span>
           </div>
 
@@ -107,17 +120,24 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
             {product.name}
           </h1>
 
-          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-y border-line py-4">
-            <PriceDisplay amount={product.unit_price} className="text-2xl font-medium" />
-            <span
-              className={cn(
-                "text-[10px] font-medium uppercase tracking-[0.12em]",
-                isAvailable ? "text-muted" : "text-danger",
-              )}
-            >
-              {isAvailable ? `${product.quantity} available` : "Out of stock"}
-            </span>
-          </div>
+          {!isWaitlist && product.unit_price !== null && (
+            <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-y border-line py-4">
+              <PriceDisplay amount={product.unit_price} className="text-2xl font-medium" />
+              <span
+                className={cn(
+                  "text-[10px] font-medium uppercase tracking-[0.12em]",
+                  isAvailable ? "text-muted" : "text-danger",
+                )}
+              >
+                {isAvailable ? `${product.quantity} available` : "Out of stock"}
+              </span>
+            </div>
+          )}
+          {isWaitlist && (
+            <p className="mt-5 border-y border-line py-4 text-sm text-muted">
+              Register your interest. No payment or inventory reservation is involved.
+            </p>
+          )}
 
           {product.description && (
             <p className="mt-5 text-sm leading-relaxed text-muted">{product.description}</p>
@@ -255,37 +275,39 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
           )}
 
           {/* Quantity selector */}
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              Quantity
-            </span>
-            <div className="inline-flex items-center overflow-hidden rounded-xs border border-line-strong bg-cloud">
-              <button
-                type="button"
-                onClick={handleDecrement}
-                disabled={!isAvailable || quantity <= 1}
-                aria-label="Decrease quantity"
-                className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
-              >
-                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <span
-                aria-live="polite"
-                className="min-w-12 px-2 text-center text-sm font-medium tabular-nums text-graphite"
-              >
-                {quantity}
+          {!isWaitlist && (
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                Quantity
               </span>
-              <button
-                type="button"
-                onClick={handleIncrement}
-                disabled={!isAvailable || quantity >= product.quantity}
-                aria-label="Increase quantity"
-                className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <div className="inline-flex items-center overflow-hidden rounded-xs border border-line-strong bg-cloud">
+                <button
+                  type="button"
+                  onClick={handleDecrement}
+                  disabled={!isAvailable || quantity <= 1}
+                  aria-label="Decrease quantity"
+                  className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-12 px-2 text-center text-sm font-medium tabular-nums text-graphite"
+                >
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleIncrement}
+                  disabled={!isAvailable || quantity >= product.quantity}
+                  aria-label="Increase quantity"
+                  className="inline-flex h-11 w-11 items-center justify-center text-graphite transition-colors hover:bg-stone-light disabled:opacity-40 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {validationError && (
             <InlineAlert tone="error" className="mt-5">
@@ -298,12 +320,22 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
               variant="primary"
               size="lg"
               fullWidth
-              disabled={!isAvailable}
-              onClick={handlePreorder}
+              disabled={isWaitlist ? !product.is_active : !isAvailable}
+              onClick={() => {
+                if (isWaitlist) {
+                  setWaitlistOpen(true);
+                } else {
+                  handlePreorder();
+                }
+              }}
             >
-              {isAvailable ? (
+              {isWaitlist && product.is_active ? (
+                "Join the waitlist"
+              ) : isAvailable ? (
                 <>
-                  <span>Proceed to Preorder</span>
+                  <span>
+                    {product.order_type === "ORDER" ? "Proceed to Order" : "Proceed to Pre-Order"}
+                  </span>
                   <ArrowRight
                     className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
                     aria-hidden="true"
@@ -316,11 +348,23 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-muted">
-            Preorders reserve available quantity without collecting payment online. Final pricing
-            is calculated on the server upon submission.
+            {isWaitlist
+              ? "Waitlist signup records your interest only. It does not reserve inventory."
+              : product.order_type === "ORDER"
+                ? "Orders reserve available quantity without collecting payment online. Final pricing is calculated on the server."
+                : "Pre-orders reserve available quantity without collecting payment online. Final pricing is calculated on the server upon submission."}
           </p>
         </div>
       </motion.div>
+      {isWaitlist && (
+        <WaitlistSignupModal
+          product={product}
+          open={waitlistOpen}
+          initialColor={selectedColor}
+          initialSize={selectedSize}
+          onClose={() => setWaitlistOpen(false)}
+        />
+      )}
     </div>
   );
 }

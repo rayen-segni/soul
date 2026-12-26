@@ -7,6 +7,8 @@ export type UserRole = "ADMIN" | "USER";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
+export type ProductOrderType = "PRE_ORDER" | "WAITLIST" | "ORDER";
+
 export type ProductSortField = "created_at" | "unit_price" | "name" | "quantity";
 
 export type SortDirection = "asc" | "desc";
@@ -99,13 +101,16 @@ export interface ProductResponse {
   id: string;
   reference: string;
   name: string;
-  unit_price: string; // Serialized Decimal from backend
+  unit_price: string | null; // Hidden from public responses for waitlist products
   quantity: number;
   available_colors: string[];
   available_sizes: string[];
   description: string | null;
   image_url: string | null;
   is_active: boolean;
+  order_type: ProductOrderType;
+  is_customizable: boolean;
+  customization_opens_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -120,6 +125,9 @@ export interface ProductCreateRequest {
   description?: string | null;
   image_url?: string | null;
   is_active?: boolean;
+  order_type?: ProductOrderType;
+  is_customizable?: boolean;
+  customization_opens_at?: string | null;
 }
 
 export interface ProductUpdateRequest {
@@ -132,6 +140,9 @@ export interface ProductUpdateRequest {
   description?: string | null;
   image_url?: string | null;
   is_active?: boolean;
+  order_type?: ProductOrderType;
+  is_customizable?: boolean;
+  customization_opens_at?: string | null;
 }
 
 export interface ProductQueryParams {
@@ -208,6 +219,33 @@ export interface OrderQueryParams {
   user_id?: string;
   page?: number;
   page_size?: number;
+}
+
+/* ===========================
+ * Waitlist
+ * =========================== */
+
+export interface WaitlistEntryCreateRequest {
+  product_id: string;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  selected_color?: string | null;
+  selected_size?: string | null;
+}
+
+export interface WaitlistEntryResponse {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_reference: string;
+  user_id: string | null;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  selected_color: string | null;
+  selected_size: string | null;
+  created_at: string;
 }
 
 /* ===========================

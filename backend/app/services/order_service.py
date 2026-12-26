@@ -20,6 +20,7 @@ from app.schemas.order import (
     OrderResponse,
     OrderUpdateRequest,
 )
+from app.services.product_options import match_available_option
 
 
 @dataclass(frozen=True)
@@ -30,23 +31,6 @@ class _CustomerSnapshot:
     age: int
     phone: str
     delivery_address: str
-
-
-def _match_available_option(
-    requested: str | None,
-    available: list[str],
-    option_name: str,
-) -> str | None:
-    """Validate an optional selected color/size against a product's allowed values."""
-    if requested is None:
-        return None
-    lookup = {item.casefold(): item for item in available}
-    canonical = lookup.get(requested.strip().casefold())
-    if canonical is None:
-        raise BadRequestError(
-            f"Selected {option_name} '{requested}' is not available for this product."
-        )
-    return canonical
 
 
 class OrderService:
@@ -124,11 +108,15 @@ class OrderService:
                 raise NotFoundError("Product not found")
             if not product["is_active"]:
                 raise BadRequestError("Product is not active and cannot be ordered")
+            if product["order_type"] == "WAITLIST":
+                raise BadRequestError(
+                    "This product is accepting waitlist entries, not orders."
+                )
 
-            canonical_color = _match_available_option(
+            canonical_color = match_available_option(
                 selected_color, list(product["available_colors"]), "color"
             )
-            canonical_size = _match_available_option(
+            canonical_size = match_available_option(
                 selected_size, list(product["available_sizes"]), "size"
             )
 
@@ -237,13 +225,13 @@ class OrderService:
                 if product is None:
                     raise NotFoundError("Associated product not found")
                 if "selected_color" in fields:
-                    clean_fields["selected_color"] = _match_available_option(
+                    clean_fields["selected_color"] = match_available_option(
                         fields["selected_color"],
                         list(product["available_colors"]),
                         "color",
                     )
                 if "selected_size" in fields:
-                    clean_fields["selected_size"] = _match_available_option(
+                    clean_fields["selected_size"] = match_available_option(
                         fields["selected_size"],
                         list(product["available_sizes"]),
                         "size",

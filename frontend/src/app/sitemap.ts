@@ -17,12 +17,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const products = await fetchPublicProducts({ page: 1, page_size: 100 }, 300);
-    const productRoutes: MetadataRoute.Sitemap = products.items.map((product) => ({
-      url: `${baseUrl}/products/${product.id}`,
-      lastModified: product.updated_at ? new Date(product.updated_at) : undefined,
-      changeFrequency: "daily",
-      priority: 0.8,
-    }));
+    const productRoutes: MetadataRoute.Sitemap = products.items
+      .filter((product) => product.order_type !== "WAITLIST" || product.is_customizable)
+      .map((product) => ({
+        url: `${baseUrl}/products/${product.id}`,
+        lastModified: product.updated_at ? new Date(product.updated_at) : undefined,
+        changeFrequency: "daily",
+        priority: 0.8,
+      }));
     return [...staticRoutes, ...productRoutes];
   } catch {
     return staticRoutes;

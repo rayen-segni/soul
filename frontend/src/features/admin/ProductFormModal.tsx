@@ -5,7 +5,8 @@ import Image from "next/image";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { Button } from "@/components/ui/Button";
-import { Input, Textarea } from "@/components/ui/Field";
+import { Input, Select, Textarea } from "@/components/ui/Field";
+import type { ProductOrderType } from "@/types/api";
 
 export interface ProductFormValues {
   reference: string;
@@ -16,6 +17,9 @@ export interface ProductFormValues {
   available_sizes: string;
   description: string;
   is_active: boolean;
+  order_type: ProductOrderType;
+  is_customizable: boolean;
+  customization_opens_at: string;
 }
 
 interface ProductFormModalProps {
@@ -138,6 +142,48 @@ export function ProductFormModal({
           onChange={(event) => onChange("quantity", event.target.value)}
           required
         />
+        <Select
+          label="Order type"
+          name="order_type"
+          value={form.order_type}
+          onChange={(event) =>
+            onChange("order_type", event.target.value as ProductOrderType)
+          }
+          options={[
+            { value: "PRE_ORDER", label: "Pre-Order" },
+            { value: "WAITLIST", label: "Waitlist" },
+            { value: "ORDER", label: "Order" },
+          ]}
+        />
+        {form.order_type === "WAITLIST" ? (
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-graphite">
+            <input
+              type="checkbox"
+              checked={form.is_customizable}
+              onChange={(event) => onChange("is_customizable", event.target.checked)}
+              className="h-4 w-4 accent-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25"
+            />
+            Product details and customization are open
+          </label>
+        ) : (
+          <p className="self-end pb-2 text-xs text-muted">
+            Product details and customization are always open for this order type.
+          </p>
+        )}
+        {form.order_type === "WAITLIST" && !form.is_customizable && (
+          <div className="sm:col-span-2">
+            <Input
+              label="Product opening date"
+              name="customization_opens_at"
+              type="date"
+              value={form.customization_opens_at}
+              onChange={(event) =>
+                onChange("customization_opens_at", event.target.value)
+              }
+              required
+            />
+          </div>
+        )}
         <Input
           label="Available colors"
           name="available_colors"

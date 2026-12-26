@@ -70,4 +70,32 @@ export const productFormSchema = z.object({
   available_sizes: z.string().trim().min(1, "Enter at least one size (comma-separated)."),
   description: z.string().max(5000).optional(),
   is_active: z.boolean().default(true),
+  order_type: z.enum(["PRE_ORDER", "WAITLIST", "ORDER"]),
+  is_customizable: z.boolean(),
+  customization_opens_at: z.string().optional(),
+}).superRefine((product, context) => {
+  if (!product.is_customizable && product.order_type !== "WAITLIST") {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["is_customizable"],
+      message: "Only waitlist products can have customization disabled.",
+    });
+  }
+  if (
+    product.order_type === "WAITLIST" &&
+    !product.is_customizable &&
+    !product.customization_opens_at
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["customization_opens_at"],
+      message: "Choose an opening date when customization is disabled.",
+    });
+  }
+});
+
+export const waitlistSignupSchema = z.object({
+  first_name: z.string().trim().min(1, "First name is required.").max(100),
+  last_name: z.string().trim().min(1, "Last name is required.").max(100),
+  phone: phoneSchema,
 });

@@ -20,6 +20,8 @@ import type {
   UserCreateRequest,
   UserResponse,
   UserUpdateRequest,
+  WaitlistEntryCreateRequest,
+  WaitlistEntryResponse,
 } from "@/types/api";
 
 async function parseResponse<T>(res: Response): Promise<T> {
@@ -179,6 +181,21 @@ export const ordersApi = {
     return request<void>(`/api/proxy/orders/${encodeURIComponent(orderId)}`, {
       method: "DELETE",
     });
+  },
+};
+
+export const waitlistApi = {
+  create(payload: WaitlistEntryCreateRequest): Promise<WaitlistEntryResponse> {
+    return request<WaitlistEntryResponse>("/api/proxy/waitlist", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  list(params?: { page?: number; page_size?: number }): Promise<PaginatedResponse<WaitlistEntryResponse>> {
+    const qs = buildQueryString(
+      params as Record<string, string | number | boolean | null | undefined>,
+    );
+    return request<PaginatedResponse<WaitlistEntryResponse>>(`/api/proxy/waitlist${qs}`);
   },
 };
 

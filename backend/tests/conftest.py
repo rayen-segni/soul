@@ -100,7 +100,8 @@ async def clean_db(test_settings: Settings) -> AsyncIterator[None]:
         test_settings.database_url, row_factory=dict_row
     ) as conn, conn.transaction():
         await conn.execute(
-            "TRUNCATE TABLE feedbacks, orders, products, users RESTART IDENTITY CASCADE;"
+            "TRUNCATE TABLE waitlist_entries, feedbacks, orders, products, users "
+            "RESTART IDENTITY CASCADE;"
         )
     yield
 
