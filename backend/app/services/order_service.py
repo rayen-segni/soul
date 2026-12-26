@@ -21,7 +21,6 @@ from app.schemas.order import (
     OrderUpdateRequest,
 )
 from app.services.product_options import match_available_option
-from app.services.push_notification_service import PushNotificationService
 
 
 @dataclass(frozen=True)
@@ -42,11 +41,9 @@ class OrderService:
         self,
         order_repository: OrderRepository | None = None,
         product_repository: ProductRepository | None = None,
-        push_notification_service: PushNotificationService | None = None,
     ) -> None:
         self.order_repo = order_repository or OrderRepository()
         self.product_repo = product_repository or ProductRepository()
-        self.push_service = push_notification_service or PushNotificationService()
 
     async def create_authenticated_order(
         self,
@@ -161,14 +158,7 @@ class OrderService:
                 status=OrderStatus.PENDING.value,
             )
 
-        response = OrderResponse.model_validate(order)
-        order_label = "preorder" if product["order_type"] == "PRE_ORDER" else "order"
-        await self.push_service.notify_admins(
-            conn,
-            title=f"New {order_label} received",
-            body=f"{product['name']} has a new {order_label}.",
-        )
-        return response
+        return OrderResponse.model_validate(order)
 
     async def list_orders(
         self,

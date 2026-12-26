@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  BellRing,
   CalendarDays,
   ClipboardList,
   ContactRound,
@@ -25,7 +24,6 @@ import {
 import { getProductImage } from "@/config/media";
 import {
   feedbacksApi,
-  notificationsApi,
   ordersApi,
   productsApi,
   usersApi,
@@ -38,12 +36,6 @@ import {
   registerSchema,
 } from "@/lib/validation/schemas";
 import { cn, formatDate } from "@/lib/utils/format";
-import {
-  createBrowserPushSubscription,
-  hasBrowserPushSubscription,
-  requestBrowserPushPermission,
-  supportsBrowserPush,
-} from "@/lib/notifications/browser-push";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Input } from "@/components/ui/Field";
@@ -130,10 +122,6 @@ export function AdminDashboard() {
   const notificationId = useRef(0);
   const [pendingDelete, setPendingDelete] = useState<PendingAdminDelete | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [pushStatus, setPushStatus] = useState<
-    "checking" | "enabled" | "disabled" | "enabling" | "blocked" | "unsupported" | "unavailable"
-  >("checking");
-  const [pushPublicKey, setPushPublicKey] = useState<string | null>(null);
 
   // Collections
   const [products, setProducts] = useState<ProductResponse[]>([]);
@@ -211,60 +199,6 @@ export function AdminDashboard() {
   const dismissNotification = useCallback((id: number) => {
     setNotification((current) => (current?.id === id ? null : current));
   }, []);
-
-  useEffect(() => {
-    if (!canManageRoles) return;
-    if (!supportsBrowserPush()) {
-      setPushStatus("unsupported");
-      return;
-    }
-
-    let active = true;
-    void Promise.all([
-      hasBrowserPushSubscription(),
-      notificationsApi.getPushPublicKey(),
-    ])
-      .then(([hasSubscription, { public_key }]) => {
-        if (!active) return;
-        setPushPublicKey(public_key);
-        setPushStatus(
-          !public_key ? "unavailable" : hasSubscription ? "enabled" : "disabled",
-        );
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setPushStatus("unavailable");
-        notify("error", formatApiErrorMessage(err, "Unable to check browser notification status."));
-      });
-    return () => {
-      active = false;
-    };
-  }, [canManageRoles, notify]);
-
-  const handleEnableBrowserAlerts = async () => {
-    if (!pushPublicKey) {
-      setPushStatus("unavailable");
-      notify("error", "Browser push notifications are not configured on the server.");
-      return;
-    }
-
-    setPushStatus("enabling");
-    try {
-      const permissionGranted = await requestBrowserPushPermission();
-      if (!permissionGranted) {
-        setPushStatus("blocked");
-        return;
-      }
-
-      const subscription = await createBrowserPushSubscription(pushPublicKey);
-      await notificationsApi.registerPushSubscription(subscription);
-      setPushStatus("enabled");
-      notify("success", "Browser alerts are enabled on this device.");
-    } catch (err) {
-      setPushStatus("disabled");
-      notify("error", formatApiErrorMessage(err, "Unable to enable browser alerts."));
-    }
-  };
 
   const loadAll = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
@@ -803,57 +737,6 @@ export function AdminDashboard() {
           </div>
         ))}
       </div>
-
-      {canManageRoles && (
-        <div className="flex flex-col gap-3 rounded-md border border-line bg-cloud p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-stone-light text-graphite">
-              <BellRing className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-graphite">Admin browser alerts</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                Get notified on this device when someone joins a waitlist or submits an order.
-              </p>
-              {pushStatus === "enabled" && (
-                <p className="mt-1.5 text-xs font-medium text-success">
-                  Alerts are enabled on this device.
-                </p>
-              )}
-              {pushStatus === "blocked" && (
-                <p className="mt-1.5 text-xs font-medium text-warning">
-                  Notifications are blocked. Allow them in your browser settings to receive alerts.
-                </p>
-              )}
-              {pushStatus === "unsupported" && (
-                <p className="mt-1.5 text-xs font-medium text-warning">
-                  This browser does not support push notifications.
-                </p>
-              )}
-              {pushStatus === "unavailable" && (
-                <p className="mt-1.5 text-xs font-medium text-warning">
-                  Browser push notifications are not configured on the server.
-                </p>
-              )}
-            </div>
-          </div>
-          {pushStatus !== "enabled" &&
-            pushStatus !== "blocked" &&
-            pushStatus !== "unsupported" &&
-            pushStatus !== "unavailable" && (
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={pushStatus === "enabling"}
-                disabled={pushStatus === "checking" || pushStatus === "enabling"}
-                onClick={() => void handleEnableBrowserAlerts()}
-              >
-                <BellRing className="h-4 w-4" aria-hidden="true" />
-                Enable alerts
-              </Button>
-            )}
-        </div>
-      )}
 
       <div
         className="grid grid-cols-2 gap-2 border-b border-line pb-3 sm:flex sm:gap-1 sm:pb-0"

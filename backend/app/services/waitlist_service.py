@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 import math
 from typing import Any
 from uuid import UUID
 
 from psycopg import AsyncConnection
-from psycopg import Error as PsycopgError
 
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.repositories.product_repository import ProductRepository
@@ -16,9 +14,6 @@ from app.repositories.waitlist_repository import WaitlistRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.waitlist import WaitlistEntryCreateRequest, WaitlistEntryResponse
 from app.services.product_options import match_available_option
-from app.services.push_notification_service import PushNotificationService
-
-logger = logging.getLogger(__name__)
 
 
 class WaitlistService:
@@ -28,11 +23,9 @@ class WaitlistService:
         self,
         waitlist_repository: WaitlistRepository | None = None,
         product_repository: ProductRepository | None = None,
-        push_notification_service: PushNotificationService | None = None,
     ) -> None:
         self.waitlist_repo = waitlist_repository or WaitlistRepository()
         self.product_repo = product_repository or ProductRepository()
-        self.push_service = push_notification_service or PushNotificationService()
 
     async def create_entry(
         self,
@@ -68,28 +61,9 @@ class WaitlistService:
                 selected_color=selected_color,
                 selected_size=selected_size,
             )
-            if payload.push_subscription is not None:
-                try:
-                    async with conn.transaction():
-                        await self.push_service.register_subscription(
-                            conn,
-                            payload.push_subscription,
-                            user_id=current_user["id"] if current_user else None,
-                            phone=delivery_number or saved_phone,
-                        )
-                except PsycopgError as exc:
-                    logger.error(
-                        "Could not save waitlist browser subscription: %s",
-                        type(exc).__name__,
-                    )
 
         row["product_name"] = product["name"]
         row["product_reference"] = product["reference"]
-        await self.push_service.notify_admins(
-            conn,
-            title="New waitlist signup",
-            body=f"Someone joined the waitlist for {product['name']}.",
-        )
         return WaitlistEntryResponse.model_validate(row)
 
     async def list_entries(

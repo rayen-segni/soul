@@ -227,14 +227,6 @@ export interface OrderQueryParams {
  * Waitlist
  * =========================== */
 
-export interface BrowserPushSubscription {
-  endpoint: string;
-  keys: {
-    p256dh: string;
-    auth: string;
-  };
-}
-
 export interface WaitlistEntryCreateRequest {
   product_id: string;
   first_name: string;
@@ -242,7 +234,6 @@ export interface WaitlistEntryCreateRequest {
   phone: string;
   selected_color?: string | null;
   selected_size?: string | null;
-  push_subscription?: BrowserPushSubscription;
 }
 
 export interface WaitlistEntryResponse {

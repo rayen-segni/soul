@@ -336,9 +336,9 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 
 #### `POST /api/v1/waitlist`
 - **Auth**: Public; an authenticated user's ID is attached when available.
-- **Request Body**: `product_id`, `first_name`, `last_name`, `phone` (the number to call for delivery), optional `selected_color`, `selected_size`, and browser `push_subscription` (`endpoint`, `keys.p256dh`, `keys.auth`).
+- **Request Body**: `product_id`, `first_name`, `last_name`, `phone` (the number to call for delivery), optional `selected_color` and `selected_size`.
 - **Response `201`**: Waitlist entry confirmation, including the effective `delivery_number`.
-- **Business Rules**: Accepts only active `WAITLIST` products. It does not collect payment, require a delivery address, or reserve stock. For signed-in users, a number different from their saved phone is stored as `delivery_number`; the response always includes the effective delivery number. A supplied push subscription is associated with the effective phone for availability notifications.
+- **Business Rules**: Accepts only active `WAITLIST` products. It does not collect payment, require a delivery address, or reserve stock. For signed-in users, a number different from their saved phone is stored as `delivery_number`; the response always includes the effective delivery number.
 - **Errors**: `400` product is not a waitlist item or invalid variant, `404` product not found, `422`.
 
 #### `GET /api/v1/waitlist`
@@ -346,19 +346,6 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 - **Query Params**: `product_id` (`UUID`), `page`, `page_size`
 - **Response `200`**: `PaginatedResponse[WaitlistEntryResponse]`
 - **Errors**: `401`, `403`.
-
-### Browser Push Notifications
-
-#### `GET /api/v1/notifications/push/public-key`
-- **Auth**: Public
-- **Response `200`**: `{"public_key": "<VAPID public key>"}` or `{"public_key": null}` when push is not configured.
-
-#### `POST /api/v1/notifications/push/subscriptions`
-- **Auth**: Required (`ADMIN`)
-- **Request Body**: Browser push subscription (`endpoint`, `keys.p256dh`, `keys.auth`).
-- **Response `204`**: Admin browser registered for alerts.
-- **Business Rules**: Admin subscriptions receive alerts for waitlist signups and guest/authenticated orders. Waitlist customers receive availability alerts only when they allow browser notifications and the product changes from `WAITLIST` to `ORDER` or `PRE_ORDER`.
-- **Errors**: `401`, `403`, `503` when VAPID settings are missing.
 
 ---
 

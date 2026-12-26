@@ -63,15 +63,6 @@ class ConflictError(AppError):
         super().__init__(detail=detail, status_code=status.HTTP_409_CONFLICT, code=code)
 
 
-class ServiceUnavailableError(AppError):
-    def __init__(self, detail: str, code: str = "service_unavailable") -> None:
-        super().__init__(
-            detail=detail,
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            code=code,
-        )
-
-
 def register_exception_handlers(app: FastAPI) -> None:
     """Register safe, consistent exception handlers on the FastAPI app."""
 

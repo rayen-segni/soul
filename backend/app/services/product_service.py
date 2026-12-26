@@ -21,20 +21,14 @@ from app.schemas.product import (
     ProductUpdateRequest,
     SortDirection,
 )
-from app.services.push_notification_service import PushNotificationService
 from app.utils.picture_storage import delete_product_picture_file, save_product_picture
 
 
 class ProductService:
     """Business logic for clothing products."""
 
-    def __init__(
-        self,
-        product_repository: ProductRepository | None = None,
-        push_notification_service: PushNotificationService | None = None,
-    ) -> None:
+    def __init__(self, product_repository: ProductRepository | None = None) -> None:
         self.product_repo = product_repository or ProductRepository()
-        self.push_service = push_notification_service or PushNotificationService()
 
     async def create_product(
         self, conn: AsyncConnection[dict[str, Any]], payload: ProductCreateRequest
@@ -183,14 +177,6 @@ class ProductService:
             and previous_image_url != updated.get("image_url")
         ):
             delete_product_picture_file(previous_image_url, pictures_dir)
-
-        if existing["order_type"] == "WAITLIST" and updated["order_type"] in {"ORDER", "PRE_ORDER"}:
-            await self.push_service.notify_waitlist_product_available(
-                conn,
-                product_id=product_id,
-                product_name=updated["name"],
-                order_type=updated["order_type"],
-            )
 
         return ProductResponse.model_validate(updated)
 

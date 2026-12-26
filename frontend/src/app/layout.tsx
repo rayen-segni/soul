@@ -29,12 +29,6 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
-  manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    title: siteConfig.name,
-    statusBarStyle: "default",
-  },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,

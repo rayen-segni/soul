@@ -69,20 +69,6 @@ Required environment variables:
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (default `60`) |
 | `CORS_ORIGINS` | Allowed frontend origins (JSON list or comma-separated) |
 | `APP_ENV` | `development`, `testing`, or `production` |
-| `WEB_PUSH_VAPID_PUBLIC_KEY` | Public VAPID key used by browsers; required for push notifications |
-| `WEB_PUSH_VAPID_PRIVATE_KEY_FILE` | Path to the private VAPID PEM key; keep this file secret |
-| `WEB_PUSH_VAPID_SUBJECT` | Contact URI/email included in VAPID requests |
-
-To enable browser notifications, run this from `backend/`:
-
-```bash
-uv run vapid --gen --applicationServerKey
-```
-
-Copy the printed Application Server Key and the private key path into `.env`. The generated
-PEM files are git-ignored; keep the private key secure and never commit it. Browser push also
-requires HTTPS (localhost is allowed for development). On iOS, users must add the site to
-their Home Screen before enabling push notifications.
 
 ---
 
@@ -94,7 +80,7 @@ Apply the Alembic schema migrations to your PostgreSQL database:
 uv run alembic upgrade head
 ```
 
-Run migrations against the same `DATABASE_URL` used by the API before serving requests. The latest migrations create `waitlist_entries` and browser push subscription storage; an `UndefinedTable` error means migrations have not been applied to the database selected by the running API.
+Run migrations against the same `DATABASE_URL` used by the API before serving requests. The latest migration creates `waitlist_entries`; an `UndefinedTable` error on `/api/v1/waitlist` means that migration has not been applied to the database selected by the running API.
 
 Verify current migration revision:
 

@@ -92,33 +92,7 @@ Stores customer interest in waitlist products without reserving inventory. The d
 
 Indexes: `idx_waitlist_entries_product_id`, `idx_waitlist_entries_created_at`.
 
-### 5. `push_subscriptions`
-
-Stores browser push endpoints for admins and waitlist customers. Admin endpoints are matched by user ID; guest/customer endpoints can be associated with multiple contact phones through `push_subscription_phones`.
-
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Subscription identifier |
-| `user_id` | `UUID` | `NULL REFERENCES users(id) ON DELETE CASCADE` | Admin account when used for admin alerts |
-| `endpoint` | `VARCHAR(2048)` | `NOT NULL UNIQUE` | Browser push service URL |
-| `p256dh` | `VARCHAR(256)` | `NOT NULL` | Browser public encryption key |
-| `auth` | `VARCHAR(256)` | `NOT NULL` | Browser authentication secret |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp |
-| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Last refreshed subscription |
-
-### 6. `push_subscription_phones`
-
-Links a browser endpoint to each phone used for a waitlist signup. A composite primary key prevents duplicate links while allowing one browser to follow several waitlist entries.
-
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `subscription_id` | `UUID` | `NOT NULL REFERENCES push_subscriptions(id) ON DELETE CASCADE` | Browser subscription |
-| `phone` | `VARCHAR(32)` | `NOT NULL` | Effective waitlist contact phone |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Link creation timestamp |
-
-Indexes: `idx_push_subscriptions_user_id`, `idx_push_subscription_phones_phone`.
-
-### 7. `feedbacks`
+### 5. `feedbacks`
 
 Stores customer and anonymous feedback optionally linked to a user and/or product.
 

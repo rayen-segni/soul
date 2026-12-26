@@ -54,11 +54,6 @@ class Settings(BaseSettings):
                 "WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY_FILE "
                 "must be configured together"
             )
-        if (
-            self.web_push_vapid_private_key_file is not None
-            and not self.web_push_vapid_private_key_file.is_file()
-        ):
-            raise ValueError("WEB_PUSH_VAPID_PRIVATE_KEY_FILE must point to an existing file")
         return self
 
     @field_validator("cors_origins", mode="before")
