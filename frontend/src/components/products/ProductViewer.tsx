@@ -150,8 +150,9 @@ export function ProductViewer({
         className={cn(
           "group/viewer relative overflow-hidden bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy",
           compact
-            ? "aspect-[4/5] rounded-xl touch-pan-y"
-            : "aspect-[4/5] rounded-md border border-line touch-pan-y",
+            ? "aspect-[4/5] rounded-xl"
+            : "aspect-[4/5] rounded-md border border-line",
+          images.length > 1 ? "touch-none" : "touch-pan-y",
         )}
       >
         {href ? (
