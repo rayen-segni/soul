@@ -69,6 +69,71 @@ SORT_DIRECTION_MAP = {
 class ProductRepository:
     """Data access layer for `products` table."""
 
+    async def list_images(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_ids: list[UUID],
+    ) -> dict[UUID, list[dict[str, Any]]]:
+        if not product_ids:
+            return {}
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                SELECT product_id, angle, url
+                FROM product_images
+                WHERE product_id = ANY(%s)
+                ORDER BY CASE angle
+                    WHEN 'front' THEN 0
+                    WHEN 'back' THEN 1
+                    WHEN 'left' THEN 2
+                    WHEN 'right' THEN 3
+                    WHEN 'detail' THEN 4
+                    ELSE 5
+                END;
+                """,
+                (product_ids,),
+            )
+            rows = await cur.fetchall()
+        images_by_product: dict[UUID, list[dict[str, Any]]] = {}
+        for row in rows:
+            images_by_product.setdefault(row["product_id"], []).append(
+                {"angle": row["angle"], "url": row["url"]}
+            )
+        return images_by_product
+
+    async def upsert_image(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_id: UUID,
+        *,
+        angle: str,
+        url: str,
+    ) -> None:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                INSERT INTO product_images (product_id, angle, url)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (product_id, angle)
+                DO UPDATE SET url = EXCLUDED.url;
+                """,
+                (product_id, angle, url),
+            )
+
+    async def delete_images(
+        self,
+        conn: AsyncConnection[dict[str, Any]],
+        product_id: UUID,
+        angles: list[str],
+    ) -> None:
+        if not angles:
+            return
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "DELETE FROM product_images WHERE product_id = %s AND angle = ANY(%s);",
+                (product_id, angles),
+            )
+
     async def get_by_id(
         self,
         conn: AsyncConnection[dict[str, Any]],

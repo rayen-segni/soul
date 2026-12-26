@@ -69,6 +69,13 @@ Required environment variables:
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (default `60`) |
 | `CORS_ORIGINS` | Allowed frontend origins (JSON list or comma-separated) |
 | `APP_ENV` | `development`, `testing`, or `production` |
+| `PICTURES_DIR` | Filesystem directory for product images (defaults to `backend/pcitures`) |
+| `MAX_PICTURE_SIZE_BYTES` | Maximum size for each uploaded image (defaults to 5 MiB) |
+
+Product images are stored as files, not in PostgreSQL. In production, set
+`PICTURES_DIR` to a persistent volume and keep that volume mounted across deploys;
+the API serves stored files from `/pcitures`. New angle images are kept under
+`<PICTURES_DIR>/<product UUID>/` with generated, angle-specific filenames.
 
 ---
 

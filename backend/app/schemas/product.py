@@ -87,7 +87,7 @@ class ProductCreateRequest(BaseModel):
             return None
         if not is_valid_image_url(stripped):
             raise ValueError(
-                "image_url must be a valid /pcitures/<filename> path or http(s) URL."
+                "image_url must be a valid product picture path or http(s) URL."
             )
         return stripped
 
@@ -140,9 +140,19 @@ class ProductUpdateRequest(BaseModel):
             return None
         if not is_valid_image_url(stripped):
             raise ValueError(
-                "image_url must be a valid /pcitures/<filename> path or http(s) URL."
+                "image_url must be a valid product picture path or http(s) URL."
             )
         return stripped
+
+
+ProductImageAngle = Literal["front", "back", "left", "right", "detail", "additional"]
+
+
+class ProductImageResponse(BaseModel):
+    """A product image associated with a named viewing angle."""
+
+    angle: ProductImageAngle
+    url: str
 
 
 class ProductResponse(BaseModel):
@@ -159,6 +169,7 @@ class ProductResponse(BaseModel):
     available_sizes: list[str]
     description: str | None
     image_url: str | None = None
+    images: list[ProductImageResponse] = Field(default_factory=list)
     is_active: bool
     order_type: ProductOrderType
     is_customizable: bool

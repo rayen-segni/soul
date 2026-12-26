@@ -1,18 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { BellPlus, Check, Heart, Shirt } from "lucide-react";
-import { getProductImage } from "@/config/media";
+import { getProductGallery } from "@/config/media";
 import { siteConfig } from "@/config/site";
 import { WaitlistSignupModal } from "@/components/orders/WaitlistSignupModal";
+import { ProductViewer } from "@/components/products/ProductViewer";
 import { PriceDisplay } from "@/components/ui/PriceDisplay";
 import { formatDate } from "@/lib/utils/format";
 import type { ProductResponse } from "@/types/api";
 
 export function ProductCard({ product }: { product: ProductResponse }) {
-  const image = getProductImage(product);
+  const gallery = getProductGallery(product);
   const isWaitlist = product.order_type === "WAITLIST";
   const canInspect = !isWaitlist || product.is_customizable;
   const available = product.is_active && (isWaitlist || product.quantity > 0);
@@ -25,31 +25,12 @@ export function ProductCard({ product }: { product: ProductResponse }) {
   return (
     <article className="group flex h-full flex-col rounded-2xl bg-white p-[14px] shadow-[0_4px_18px_rgba(17,17,17,0.07)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(17,17,17,0.11)]">
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#F5F5F5]">
-        {canInspect ? (
-          <Link
-            href={detailUrl}
-            aria-label={`View ${product.name} details`}
-            className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900"
-          >
-            <Image
-              src={image.src}
-              alt={image.alt}
-              fill
-              unoptimized
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-            />
-          </Link>
-        ) : (
-          <Image
-            src={image.src}
-            alt={image.alt}
-            fill
-            unoptimized
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-          />
-        )}
+        <ProductViewer
+          images={gallery}
+          productName={product.name}
+          href={canInspect ? detailUrl : undefined}
+          compact
+        />
 
         {isWaitlist && product.is_active ? (
           <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-2.5 py-[3px] text-[11px] text-[#404040]">

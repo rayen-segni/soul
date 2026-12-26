@@ -282,9 +282,30 @@ Call `POST /api/v1/feedbacks` without `Authorization` to submit anonymous feedba
 }
 ```
 - **Response `201`**: `ProductResponse`
+- Product responses include `images`, an angle-ordered list of `{ "angle", "url" }`
+  entries. The existing `image_url` field remains the front-image value for older
+  clients and products.
+- The JSON-only create/update endpoints remain available for older clients; the
+  admin product form uses the multipart endpoints below to validate the required
+  Front and Back images.
 - **Order Types**: `PRE_ORDER` and `ORDER` use the existing order flow; `WAITLIST` accepts interest signups without reserving inventory or exposing price.
 - **Customization**: Only `WAITLIST` products may set `is_customizable` to `false`. A scheduled opening date is required in that state; the date is informational and the product stays hidden until an admin manually enables customization.
 - **Errors**: `401`, `403`, `409` duplicate reference, `422` invalid price/quantity/lists or customization settings.
+
+#### `POST /api/v1/products/with-images` and `PATCH /api/v1/products/{product_id}/with-images`
+- **Auth**: Required (`ADMIN`)
+- **Content-Type**: `multipart/form-data`
+- **Fields**: `product_data` is the corresponding create/update request as JSON;
+  each `images` upload is paired by position with an `angles` value (`front`,
+  `back`, `left`, `right`, `detail`, or `additional`). Updates may include repeated
+  `removed_angles` values. Unchanged existing images are preserved.
+- **Image Rules**: Front and Back are required after the update; at most six unique
+  angles are allowed. Each file must be JPEG, PNG, WEBP, or GIF and fit within
+  `MAX_PICTURE_SIZE_BYTES` (5 MiB by default).
+- **Response**: `ProductResponse`. Image files are stored below
+  `PICTURES_DIR/<product UUID>/` and served through `/pcitures/<product UUID>/<file>`.
+- **Errors**: `400` invalid image operation or missing required view, `401`, `403`,
+  `404`, `413` image too large, `422` malformed fields or image data.
 
 #### `GET /api/v1/products`
 - **Auth**: Public (`GUEST`, `USER`, `ADMIN`)

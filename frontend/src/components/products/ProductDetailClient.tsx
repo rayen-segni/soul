@@ -73,7 +73,7 @@ export function ProductDetailClient({ product }: { product: ProductResponse }) {
   return (
     <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12 xl:gap-16">
       <div className="lg:col-span-7">
-        <ProductGallery images={gallery} />
+        <ProductGallery images={gallery} productName={product.name} />
       </div>
 
       <motion.div

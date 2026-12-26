@@ -107,12 +107,26 @@ export interface ProductResponse {
   available_sizes: string[];
   description: string | null;
   image_url: string | null;
+  images: ProductImage[];
   is_active: boolean;
   order_type: ProductOrderType;
   is_customizable: boolean;
   customization_opens_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type ProductImageAngle =
+  | "front"
+  | "back"
+  | "left"
+  | "right"
+  | "detail"
+  | "additional";
+
+export interface ProductImage {
+  angle: ProductImageAngle;
+  url: string;
 }
 
 export interface ProductCreateRequest {

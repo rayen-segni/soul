@@ -13,6 +13,10 @@ Production Next.js (App Router, TypeScript, Tailwind CSS) storefront, preorder f
 - **Unit Testing**: Vitest
 - **Package Manager**: `pnpm`
 
+Product cards and product details share an image-based multi-angle viewer. Admins
+manage Front and Back images plus up to four optional views in the product form;
+image uploads are sent to the backend's multipart product-save endpoints.
+
 ## Prerequisites
 
 - Node.js 20+ (tested with Node 22)
@@ -53,7 +57,7 @@ Production Next.js (App Router, TypeScript, Tailwind CSS) storefront, preorder f
 | `pnpm start` | Start production server on port `3000` |
 | `pnpm typecheck` | Run TypeScript type checks (`tsc --noEmit`) |
 | `pnpm lint` | Run ESLint |
-| `pnpm test` | Run Vitest unit tests (`recommendSize`) |
+| `pnpm test` | Run Vitest unit tests |
 
 ## Documentation
 

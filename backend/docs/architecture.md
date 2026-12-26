@@ -34,3 +34,7 @@ The Soul Clothing Brand backend is a modular, asynchronous REST API built with *
    - Manages an asynchronous `psycopg_pool.AsyncConnectionPool` via FastAPI's `lifespan` context.
    - Manages schema migrations with Alembic using explicit PostgreSQL DDL (`op.execute(...)`).
    - Registers global exception handlers ensuring database internals and stack traces are never exposed to API clients.
+   - Product image bytes are stored on the filesystem under `PICTURES_DIR` in
+     per-product UUID directories; FastAPI serves the configured directory at
+     `/pcitures`. Production deployments must mount this directory on persistent
+     storage.

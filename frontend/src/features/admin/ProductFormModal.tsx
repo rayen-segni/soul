@@ -1,13 +1,18 @@
 "use client";
 
-import type { ChangeEvent, FormEvent, RefObject } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Field";
 import { ProductOrderTypeSelect } from "@/features/admin/ProductOrderTypeSelect";
-import type { ProductOrderType } from "@/types/api";
+import { PRODUCT_IMAGE_ANGLE_LABELS, PRODUCT_IMAGE_ANGLES } from "@/config/media";
+import type {
+  ProductImageAngle,
+  ProductOrderType,
+  ProductResponse,
+} from "@/types/api";
 
 export interface ProductFormValues {
   reference: string;
@@ -23,24 +28,70 @@ export interface ProductFormValues {
   customization_opens_at: string;
 }
 
+export interface ProductImageDraft {
+  url: string | null;
+  file: File | null;
+  remove: boolean;
+}
+
+export type ProductImageDrafts = Record<ProductImageAngle, ProductImageDraft>;
+
+export function createEmptyProductImages(): ProductImageDrafts {
+  return {
+    front: { url: null, file: null, remove: false },
+    back: { url: null, file: null, remove: false },
+    left: { url: null, file: null, remove: false },
+    right: { url: null, file: null, remove: false },
+    detail: { url: null, file: null, remove: false },
+    additional: { url: null, file: null, remove: false },
+  };
+}
+
+export function productImageDrafts(product: ProductResponse): ProductImageDrafts {
+  const drafts = createEmptyProductImages();
+  for (const image of product.images ?? []) {
+    drafts[image.angle] = { url: image.url, file: null, remove: false };
+  }
+  if (!drafts.front.url && product.image_url) {
+    drafts.front = { url: product.image_url, file: null, remove: false };
+  }
+  return drafts;
+}
+
+function useImagePreviews(images: ProductImageDrafts) {
+  const [previews, setPreviews] = useState<
+    Partial<Record<ProductImageAngle, string>>
+  >({});
+
+  useEffect(() => {
+    const nextPreviews: Partial<Record<ProductImageAngle, string>> = {};
+    for (const angle of PRODUCT_IMAGE_ANGLES) {
+      const file = images[angle].file;
+      if (file) nextPreviews[angle] = URL.createObjectURL(file);
+    }
+    setPreviews(nextPreviews);
+    return () => {
+      Object.values(nextPreviews).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [images]);
+
+  return previews;
+}
+
 interface ProductFormModalProps {
   open: boolean;
   editing: boolean;
   saving: boolean;
   form: ProductFormValues;
   error: string | null;
-  existingPictureUrl: string | null;
-  selectedPictureFile: File | null;
-  picturePreviewUrl: string | null;
-  removeExistingPicture: boolean;
-  pictureInputRef: RefObject<HTMLInputElement | null>;
+  imageSlots: ProductImageDrafts;
+  uploadProgress: number | null;
   onChange: <K extends keyof ProductFormValues>(
     field: K,
     value: ProductFormValues[K],
   ) => void;
-  onPictureChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  onClearPicture: () => void;
-  onKeepPicture: () => void;
+  onImageChange: (angle: ProductImageAngle, file: File | null) => void;
+  onClearImage: (angle: ProductImageAngle) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
 }
@@ -51,20 +102,17 @@ export function ProductFormModal({
   saving,
   form,
   error,
-  existingPictureUrl,
-  selectedPictureFile,
-  picturePreviewUrl,
-  removeExistingPicture,
-  pictureInputRef,
+  imageSlots,
+  uploadProgress,
   onChange,
-  onPictureChange,
-  onClearPicture,
-  onKeepPicture,
+  onImageChange,
+  onClearImage,
   onSubmit,
   onClose,
 }: ProductFormModalProps) {
   const formId = "admin-product-form";
   const title = editing ? "Edit product" : "Add product";
+  const imagePreviews = useImagePreviews(imageSlots);
 
   return (
     <AdminModal
@@ -73,7 +121,7 @@ export function ProductFormModal({
       titleId="admin-product-modal-title"
       description={
         editing
-          ? "Update the product details and catalog image."
+          ? "Update product details and manage its viewing-angle images."
           : "Add a product to the Soul catalog."
       }
       isSubmitting={saving}
@@ -203,90 +251,132 @@ export function ProductFormModal({
           />
         </div>
 
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <label
-            htmlFor="admin-product-picture"
-            className="text-xs font-medium uppercase tracking-[0.08em] text-graphite"
-          >
-            Product picture
-          </label>
-          <div className="flex flex-col gap-4 rounded-md border border-line bg-stone-light/40 p-4 sm:flex-row sm:items-center">
-            <div className="relative h-32 w-28 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-cloud">
-              {picturePreviewUrl ? (
-                <Image
-                  src={picturePreviewUrl}
-                  alt="Selected product picture preview"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-              ) : existingPictureUrl && !removeExistingPicture ? (
-                <Image
-                  src={existingPictureUrl}
-                  alt={form.name || "Current product picture"}
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted">
-                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                  <span className="text-[10px] uppercase tracking-[0.08em]">No image</span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-1 flex-col gap-2">
-              <input
-                ref={pictureInputRef}
-                id="admin-product-picture"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={onPictureChange}
-                disabled={saving}
-                className="block w-full text-xs text-graphite file:mr-3 file:cursor-pointer file:rounded-xs file:border file:border-navy file:bg-navy file:px-3 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-[0.08em] file:text-cloud hover:file:bg-navy-hover"
-              />
-              <p className="text-xs leading-relaxed text-muted">
-                JPEG, PNG, WEBP, or GIF up to 5 MB.
-              </p>
-              {selectedPictureFile && (
-                <div className="flex items-center gap-3 text-xs text-graphite">
-                  <span className="truncate font-medium">{selectedPictureFile.name}</span>
-                  <button
-                    type="button"
-                    onClick={onClearPicture}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1 py-1 text-graphite hover:bg-stone-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25"
-                  >
-                    <X className="h-3 w-3" aria-hidden="true" />
-                    Clear
-                  </button>
-                </div>
-              )}
-              {!selectedPictureFile && existingPictureUrl && !removeExistingPicture && (
-                <button
-                  type="button"
-                  onClick={onClearPicture}
-                  className="inline-flex items-center gap-1 self-start rounded-sm py-1 text-xs text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25"
-                >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  Remove current picture
-                </button>
-              )}
-              {!selectedPictureFile && existingPictureUrl && removeExistingPicture && (
-                <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <span className="text-muted">Picture will be removed on save.</span>
-                  <button
-                    type="button"
-                    onClick={onKeepPicture}
-                    className="rounded-sm py-1 font-medium text-graphite underline underline-offset-2"
-                  >
-                    Keep picture
-                  </button>
-                </div>
-              )}
-            </div>
+        <section
+          aria-labelledby="product-images-heading"
+          className="flex flex-col gap-3 sm:col-span-2"
+        >
+          <div>
+            <h3
+              id="product-images-heading"
+              className="text-xs font-medium uppercase tracking-[0.08em] text-graphite"
+            >
+              Product viewing images
+            </h3>
+            <p className="mt-1 text-xs text-muted">
+              Front and Back are required. Add up to four optional views. JPEG, PNG,
+              WEBP, or GIF up to 5 MB each.
+            </p>
           </div>
-        </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {PRODUCT_IMAGE_ANGLES.map((angle) => {
+              const slot = imageSlots[angle];
+              const preview = imagePreviews[angle] ?? (!slot.remove ? slot.url : null);
+              const inputId = `admin-product-image-${angle}`;
+              const isRequired = angle === "front" || angle === "back";
+
+              return (
+                <div
+                  key={angle}
+                  className="flex gap-3 rounded-md border border-line bg-stone-light/40 p-3"
+                >
+                  <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-cloud">
+                    {preview ? (
+                      <Image
+                        src={preview}
+                        alt={`${form.name || "Product"} — ${PRODUCT_IMAGE_ANGLE_LABELS[angle]} view`}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted">
+                        <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                        <span className="text-[10px] uppercase tracking-[0.08em]">No image</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                    <div>
+                      <label
+                        htmlFor={inputId}
+                        className="text-sm font-medium text-graphite"
+                      >
+                        {PRODUCT_IMAGE_ANGLE_LABELS[angle]}
+                      </label>
+                      <span
+                        className={`ml-2 text-[10px] uppercase tracking-[0.08em] ${
+                          isRequired ? "text-danger" : "text-muted"
+                        }`}
+                      >
+                        {isRequired ? "Required" : "Optional"}
+                      </span>
+                    </div>
+                    <input
+                      id={inputId}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        onImageChange(angle, event.currentTarget.files?.[0] ?? null);
+                        event.currentTarget.value = "";
+                      }}
+                      disabled={saving}
+                      aria-label={`Upload ${PRODUCT_IMAGE_ANGLE_LABELS[angle]} image`}
+                      className="block w-full text-xs text-graphite file:mr-2 file:cursor-pointer file:rounded-xs file:border file:border-navy file:bg-navy file:px-2 file:py-1.5 file:text-[10px] file:font-medium file:uppercase file:tracking-[0.06em] file:text-cloud hover:file:bg-navy-hover"
+                    />
+                    {slot.file && (
+                      <p className="w-full truncate text-xs text-muted" title={slot.file.name}>
+                        {slot.file.name}
+                      </p>
+                    )}
+                    {slot.file || slot.url ? (
+                      <button
+                        type="button"
+                        onClick={() => onClearImage(angle)}
+                        disabled={saving}
+                        className="inline-flex items-center gap-1 rounded-sm py-1 text-xs text-danger hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/25"
+                      >
+                        {slot.file ? (
+                          <>
+                            <X className="h-3 w-3" aria-hidden="true" />
+                            Clear selection
+                          </>
+                        ) : slot.remove ? (
+                          "Undo removal"
+                        ) : (
+                          <>
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            Remove image
+                          </>
+                        )}
+                      </button>
+                    ) : null}
+                    {slot.remove && !slot.file && (
+                      <span className="text-xs text-muted">Will be removed on save.</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {saving && uploadProgress !== null && (
+            <div className="flex items-center gap-3" aria-live="polite">
+              <div
+                role="progressbar"
+                aria-label="Product image upload progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-light"
+              >
+                <div
+                  className="h-full bg-navy transition-[width]"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <span className="text-xs tabular-nums text-muted">{uploadProgress}%</span>
+            </div>
+          )}
+        </section>
 
         <label className="flex items-center gap-2 text-sm text-graphite sm:col-span-2">
           <input

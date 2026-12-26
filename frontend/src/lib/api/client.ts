@@ -13,6 +13,7 @@ import type {
   OrderUpdateRequest,
   PaginatedResponse,
   ProductCreateRequest,
+  ProductImageAngle,
   ProductQueryParams,
   ProductResponse,
   ProductUpdateRequest,
@@ -69,6 +70,50 @@ async function request<T>(
   return parseResponse<T>(res);
 }
 
+function requestWithUploadProgress<T>(
+  method: "POST" | "PATCH",
+  url: string,
+  body: FormData,
+  onProgress: (progress: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    });
+    xhr.addEventListener("load", () => {
+      let data: unknown = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        reject(new ApiError(xhr.status, "The server returned an invalid response."));
+        return;
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        if (isApiErrorPayload(data)) {
+          reject(new ApiError(xhr.status, data.detail, data.code, data.errors));
+          return;
+        }
+        reject(new ApiError(xhr.status, `Request failed with status ${xhr.status}.`));
+        return;
+      }
+      resolve(data as T);
+    });
+    xhr.addEventListener("error", () => {
+      reject(new ApiError(503, "Cannot reach the backend API."));
+    });
+    xhr.addEventListener("abort", () => {
+      reject(new ApiError(0, "The image upload was cancelled."));
+    });
+    xhr.send(body);
+  });
+}
+
 /* ==========================================================================
  * Session Authentication (HttpOnly cookie managed by /api/session/*)
  * ========================================================================== */
@@ -122,6 +167,33 @@ export const productsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+  saveWithImages(
+    productId: string | null,
+    payload: ProductCreateRequest | ProductUpdateRequest,
+    images: Partial<Record<ProductImageAngle, File>>,
+    removedAngles: ProductImageAngle[],
+    onProgress: (progress: number) => void,
+  ): Promise<ProductResponse> {
+    const formData = new FormData();
+    formData.append("product_data", JSON.stringify(payload));
+    for (const [angle, file] of Object.entries(images)) {
+      if (!file) continue;
+      formData.append("angles", angle);
+      formData.append("images", file);
+    }
+    for (const angle of removedAngles) {
+      formData.append("removed_angles", angle);
+    }
+    const url = productId
+      ? `/api/proxy/products/${encodeURIComponent(productId)}/with-images`
+      : "/api/proxy/products/with-images";
+    return requestWithUploadProgress<ProductResponse>(
+      productId ? "PATCH" : "POST",
+      url,
+      formData,
+      onProgress,
+    );
   },
   update(productId: string, payload: ProductUpdateRequest): Promise<ProductResponse> {
     return request<ProductResponse>(`/api/proxy/products/${encodeURIComponent(productId)}`, {

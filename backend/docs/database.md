@@ -41,13 +41,35 @@ Stores clothing catalog items available for browsing and preordering.
 | `available_colors` | `JSONB` | `NOT NULL DEFAULT '[]'::jsonb`, array check | Allowed colors |
 | `available_sizes` | `JSONB` | `NOT NULL DEFAULT '[]'::jsonb`, array check | Allowed sizes |
 | `description` | `TEXT` | `NULL` | Optional description |
+| `image_url` | `VARCHAR(512)` | `NULL` | Backward-compatible canonical URL for the Front image |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Controls public visibility |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Updated via `trg_products_updated_at` |
 
 Indexes: `uq_products_reference`, `idx_products_is_active`, `idx_products_unit_price`, `idx_products_created_at`, `idx_products_colors_gin` (GIN), `idx_products_sizes_gin` (GIN).
 
-### 3. `orders`
+### 3. `product_images`
+
+Stores optional non-front product viewing angles. The Front image remains in the
+existing `products.image_url` column to avoid duplicating image metadata; API
+responses combine it with these angle rows as `images`.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `product_id` | `UUID` | `NOT NULL REFERENCES products(id) ON DELETE CASCADE` | Owning product |
+| `angle` | `VARCHAR(16)` | `NOT NULL`, part of composite primary key, constrained angle | One of `back`, `left`, `right`, `detail`, `additional` |
+| `url` | `VARCHAR(512)` | `NOT NULL` | Public `/pcitures/...` URL; image bytes live on the configured filesystem volume |
+
+The composite primary key is `(product_id, angle)`.
+
+The `0007_product_images` migration creates this table without moving legacy
+single-image records: their `image_url` values are exposed as the Front angle by
+the API. Back and Front become mandatory when products are saved through the
+multi-image admin workflow. The preceding `0006_browser_push` revision is kept as
+a no-op compatibility marker so databases already stamped with that removed
+revision can continue upgrading.
+
+### 4. `orders`
 
 Stores authenticated and guest preorders along with an immutable customer snapshot at the time of ordering.
 

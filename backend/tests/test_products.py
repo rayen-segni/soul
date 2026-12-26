@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -100,6 +101,128 @@ async def test_admin_product_crud(
 
     del_resp = await client.delete(f"/api/v1/products/{product_id}", headers=admin_headers)
     assert del_resp.status_code == 204
+
+
+async def test_product_angle_images_create_replace_remove_and_delete(
+    client: httpx.AsyncClient,
+    app: Any,
+    admin_headers: dict[str, str],
+) -> None:
+    png = b"\x89PNG\r\n\x1a\n" + b"test image bytes"
+    product_data = {
+        "reference": "SOUL-IMAGE-001",
+        "name": "Multi-angle Jacket",
+        "unit_price": "149.00",
+        "quantity": 10,
+        "available_colors": ["Black"],
+        "available_sizes": ["M"],
+    }
+
+    missing_back = await client.post(
+        "/api/v1/products/with-images",
+        headers=admin_headers,
+        files=[
+            ("product_data", (None, json.dumps(product_data))),
+            ("images", ("front.png", png, "image/png")),
+            ("angles", (None, "front")),
+        ],
+    )
+    assert missing_back.status_code == 400
+
+    over_limit_files: list[tuple[str, tuple[Any, ...]]] = [
+        ("product_data", (None, json.dumps(product_data)))
+    ]
+    for index in range(7):
+        over_limit_files.extend(
+            [
+                ("images", (f"view-{index}.png", png, "image/png")),
+                ("angles", (None, "front")),
+            ]
+        )
+    over_limit = await client.post(
+        "/api/v1/products/with-images",
+        headers=admin_headers,
+        files=over_limit_files,
+    )
+    assert over_limit.status_code == 422
+
+    created = await client.post(
+        "/api/v1/products/with-images",
+        headers=admin_headers,
+        files=[
+            ("product_data", (None, json.dumps(product_data))),
+            ("images", ("front.png", png, "image/png")),
+            ("angles", (None, "front")),
+            ("images", ("back.png", png, "image/png")),
+            ("angles", (None, "back")),
+        ],
+    )
+    assert created.status_code == 201
+    product = created.json()
+    product_id = product["id"]
+    initial_images = {image["angle"]: image["url"] for image in product["images"]}
+    assert set(initial_images) == {"front", "back"}
+    assert product["image_url"] == initial_images["front"]
+    picture_directory = app.state.pictures_dir / product_id
+    front_path = picture_directory / initial_images["front"].rsplit("/", 1)[-1]
+    assert front_path.is_file()
+    assert (await client.get(initial_images["front"])).content == png
+
+    failed_replace = await client.patch(
+        f"/api/v1/products/{product_id}/with-images",
+        headers=admin_headers,
+        files=[
+            ("product_data", (None, json.dumps({"name": "Must roll back"}))),
+            ("images", ("front-new.png", png + b"new", "image/png")),
+            ("angles", (None, "front")),
+            ("images", ("invalid.png", b"not a PNG", "image/png")),
+            ("angles", (None, "left")),
+        ],
+    )
+    assert failed_replace.status_code == 400
+    unchanged = await client.get(f"/api/v1/products/{product_id}")
+    assert unchanged.json()["name"] == product_data["name"]
+    assert unchanged.json()["image_url"] == initial_images["front"]
+    assert front_path.is_file()
+    assert len(list(picture_directory.iterdir())) == 2
+
+    replaced = await client.patch(
+        f"/api/v1/products/{product_id}/with-images",
+        headers=admin_headers,
+        files=[
+            ("product_data", (None, json.dumps({"name": "Updated Jacket"}))),
+            ("images", ("front-new.png", png + b"new", "image/png")),
+            ("angles", (None, "front")),
+            ("images", ("left.png", png, "image/png")),
+            ("angles", (None, "left")),
+        ],
+    )
+    assert replaced.status_code == 200
+    replaced_images = {image["angle"]: image["url"] for image in replaced.json()["images"]}
+    assert replaced_images["back"] == initial_images["back"]
+    assert replaced_images["front"] != initial_images["front"]
+    assert replaced_images["left"]
+    assert not front_path.exists()
+
+    removed = await client.patch(
+        f"/api/v1/products/{product_id}/with-images",
+        headers=admin_headers,
+        files=[
+            ("product_data", (None, json.dumps({}))),
+            ("removed_angles", (None, "left")),
+        ],
+    )
+    assert removed.status_code == 200
+    remaining_images = {image["angle"]: image["url"] for image in removed.json()["images"]}
+    assert set(remaining_images) == {"front", "back"}
+    assert (await client.get(replaced_images["left"])).status_code == 404
+
+    deleted = await client.delete(
+        f"/api/v1/products/{product_id}",
+        headers=admin_headers,
+    )
+    assert deleted.status_code == 204
+    assert not picture_directory.exists()
 
 
 async def test_guest_and_user_cannot_mutate_products(

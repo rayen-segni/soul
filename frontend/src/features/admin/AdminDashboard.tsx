@@ -21,7 +21,11 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { getProductImage } from "@/config/media";
+import {
+  getProductImage,
+  PRODUCT_IMAGE_ANGLE_LABELS,
+  PRODUCT_IMAGE_ANGLES,
+} from "@/config/media";
 import {
   feedbacksApi,
   ordersApi,
@@ -50,7 +54,13 @@ import {
   type ToastNotificationItem,
 } from "@/components/ui/ToastNotification";
 import { useAuth } from "@/features/auth/AuthContext";
-import { ProductFormModal, type ProductFormValues } from "@/features/admin/ProductFormModal";
+import {
+  createEmptyProductImages,
+  productImageDrafts,
+  ProductFormModal,
+  type ProductImageDrafts,
+  type ProductFormValues,
+} from "@/features/admin/ProductFormModal";
 import { DeleteConfirmationModal } from "@/features/admin/DeleteConfirmationModal";
 import { UserFormModal, type UserFormValues } from "@/features/admin/UserFormModal";
 import { OrderPrintPreview } from "@/features/admin/OrderPrintPreview";
@@ -62,6 +72,7 @@ import type {
   UserResponse,
   UserRole,
   UserUpdateRequest,
+  ProductImageAngle,
   WaitlistEntryResponse,
 } from "@/types/api";
 
@@ -160,23 +171,10 @@ export function AdminDashboard() {
     is_customizable: true,
     customization_opens_at: "",
   });
-  const [existingPictureUrl, setExistingPictureUrl] = useState<string | null>(null);
-  const [selectedPictureFile, setSelectedPictureFile] = useState<File | null>(null);
-  const [picturePreviewUrl, setPicturePreviewUrl] = useState<string | null>(null);
-  const [removeExistingPicture, setRemoveExistingPicture] = useState(false);
-  const pictureInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (!selectedPictureFile) {
-      setPicturePreviewUrl(null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(selectedPictureFile);
-    setPicturePreviewUrl(objectUrl);
-    return () => {
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [selectedPictureFile]);
+  const [productImages, setProductImages] = useState<ProductImageDrafts>(
+    createEmptyProductImages,
+  );
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   // User create/edit form
   const [showUserForm, setShowUserForm] = useState(false);
@@ -246,15 +244,6 @@ export function AdminDashboard() {
   }, [loadAll]);
 
   /* ---------------- Product Handlers ---------------- */
-  const resetPictureState = (imageUrl: string | null = null) => {
-    setExistingPictureUrl(imageUrl);
-    setSelectedPictureFile(null);
-    setRemoveExistingPicture(false);
-    if (pictureInputRef.current) {
-      pictureInputRef.current.value = "";
-    }
-  };
-
   const openCreateProduct = () => {
     setEditingProductId(null);
     setProductFormError(null);
@@ -271,7 +260,8 @@ export function AdminDashboard() {
       is_customizable: true,
       customization_opens_at: "",
     });
-    resetPictureState(null);
+    setProductImages(createEmptyProductImages());
+    setUploadProgress(null);
     setShowProductForm(true);
   };
 
@@ -291,7 +281,8 @@ export function AdminDashboard() {
       is_customizable: product.is_customizable,
       customization_opens_at: product.customization_opens_at ?? "",
     });
-    resetPictureState(product.image_url);
+    setProductImages(productImageDrafts(product));
+    setUploadProgress(null);
     setShowProductForm(true);
   };
 
@@ -300,7 +291,8 @@ export function AdminDashboard() {
     setShowProductForm(false);
     setEditingProductId(null);
     setProductFormError(null);
-    resetPictureState(null);
+    setProductImages(createEmptyProductImages());
+    setUploadProgress(null);
   };
 
   const updateProductForm = <K extends keyof ProductFormValues>(
@@ -317,42 +309,36 @@ export function AdminDashboard() {
     setProductFormError(null);
   };
 
-  const handlePictureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
+  const handleProductImageChange = (angle: ProductImageAngle, file: File | null) => {
     if (!file) {
-      setSelectedPictureFile(null);
       return;
     }
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setProductFormError("Unsupported image type. Choose a JPEG, PNG, WEBP, or GIF file.");
-      if (pictureInputRef.current) {
-        pictureInputRef.current.value = "";
-      }
+      setProductFormError(
+        `Unsupported ${PRODUCT_IMAGE_ANGLE_LABELS[angle]} image type. Choose JPEG, PNG, WEBP, or GIF.`,
+      );
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setProductFormError("Image file is too large. Maximum allowed size is 5 MB.");
-      if (pictureInputRef.current) {
-        pictureInputRef.current.value = "";
-      }
+      setProductFormError(
+        `${PRODUCT_IMAGE_ANGLE_LABELS[angle]} image is too large. Maximum allowed size is 5 MB.`,
+      );
       return;
     }
-    setSelectedPictureFile(file);
-    setRemoveExistingPicture(false);
+    setProductImages((current) => ({
+      ...current,
+      [angle]: { ...current[angle], file, remove: false },
+    }));
     setProductFormError(null);
   };
 
-  const handleClearPicture = () => {
-    if (selectedPictureFile) {
-      setSelectedPictureFile(null);
-      if (pictureInputRef.current) {
-        pictureInputRef.current.value = "";
-      }
-      return;
-    }
-    if (existingPictureUrl) {
-      setRemoveExistingPicture(true);
-    }
+  const handleClearProductImage = (angle: ProductImageAngle) => {
+    setProductImages((current) => ({
+      ...current,
+      [angle]: current[angle].file
+        ? { ...current[angle], file: null, remove: false }
+        : { ...current[angle], remove: !current[angle].remove },
+    }));
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -361,6 +347,26 @@ export function AdminDashboard() {
     const parsed = productFormSchema.safeParse(productForm);
     if (!parsed.success) {
       setProductFormError(parsed.error.issues[0]?.message ?? "Check product fields.");
+      return;
+    }
+    const imageCount = PRODUCT_IMAGE_ANGLES.filter((angle) => {
+      const image = productImages[angle];
+      return Boolean(image.file || (image.url && !image.remove));
+    }).length;
+    if (!productImages.front.file && (!productImages.front.url || productImages.front.remove)) {
+      setProductFormError("A Front image is required.");
+      return;
+    }
+    if (!productImages.back.file && (!productImages.back.url || productImages.back.remove)) {
+      setProductFormError("A Back image is required.");
+      return;
+    }
+    if (imageCount < 2) {
+      setProductFormError("Add at least the required Front and Back images.");
+      return;
+    }
+    if (imageCount > 6) {
+      setProductFormError("A product can have at most six images.");
       return;
     }
 
@@ -384,35 +390,30 @@ export function AdminDashboard() {
       customization_opens_at: parsed.data.customization_opens_at || null,
     };
 
+    const uploadFiles: Partial<Record<ProductImageAngle, File>> = {};
+    for (const angle of PRODUCT_IMAGE_ANGLES) {
+      const file = productImages[angle].file;
+      if (file) uploadFiles[angle] = file;
+    }
+    const hasUploads = Object.keys(uploadFiles).length > 0;
+    const removedAngles = PRODUCT_IMAGE_ANGLES.filter(
+      (angle) => productImages[angle].remove && productImages[angle].url,
+    );
+
+    const isCreating = !editingProductId;
     setSavingProduct(true);
     setProductFormError(null);
-    let savedProductId = editingProductId;
-    const isCreating = !editingProductId;
-
+    setUploadProgress(hasUploads ? 0 : null);
     try {
-      if (editingProductId) {
-        await productsApi.update(editingProductId, payload);
-      } else {
-        const created = await productsApi.create(payload);
-        savedProductId = created.id;
-      }
-
-      if (savedProductId) {
-        try {
-          if (selectedPictureFile) {
-            await productsApi.uploadPicture(savedProductId, selectedPictureFile);
-          } else if (!isCreating && removeExistingPicture && existingPictureUrl) {
-            await productsApi.deletePicture(savedProductId);
-          }
-        } catch (picErr) {
-          setEditingProductId(savedProductId);
-          await loadAll(false);
-          const message = `Product ${payload.reference} was saved, but updating the picture failed: ${formatApiErrorMessage(picErr, "Unable to upload picture.")}`;
-          setProductFormError(message);
-          notify("error", message);
-          return;
-        }
-      }
+      await productsApi.saveWithImages(
+        editingProductId,
+        payload,
+        uploadFiles,
+        removedAngles,
+        (progress) => {
+          if (hasUploads) setUploadProgress(progress);
+        },
+      );
 
       notify(
         "success",
@@ -423,7 +424,8 @@ export function AdminDashboard() {
       setShowProductForm(false);
       setEditingProductId(null);
       setProductFormError(null);
-      resetPictureState(null);
+      setProductImages(createEmptyProductImages());
+      setUploadProgress(null);
       await loadAll(false);
     } catch (err) {
       const message = formatApiErrorMessage(err, "Unable to save product.");
@@ -431,6 +433,7 @@ export function AdminDashboard() {
       notify("error", message);
     } finally {
       setSavingProduct(false);
+      setUploadProgress(null);
     }
   };
 
@@ -809,15 +812,11 @@ export function AdminDashboard() {
                 saving={savingProduct}
                 form={productForm}
                 error={productFormError}
-                existingPictureUrl={existingPictureUrl}
-                selectedPictureFile={selectedPictureFile}
-                picturePreviewUrl={picturePreviewUrl}
-                removeExistingPicture={removeExistingPicture}
-                pictureInputRef={pictureInputRef}
+                imageSlots={productImages}
+                uploadProgress={uploadProgress}
                 onChange={updateProductForm}
-                onPictureChange={handlePictureChange}
-                onClearPicture={handleClearPicture}
-                onKeepPicture={() => setRemoveExistingPicture(false)}
+                onImageChange={handleProductImageChange}
+                onClearImage={handleClearProductImage}
                 onSubmit={handleSaveProduct}
                 onClose={closeProductForm}
               />
